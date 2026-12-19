@@ -1,0 +1,544 @@
+'use strict';
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  // ---------- theme ----------
+  const THEME_KEY = 'devstudio.theme';
+  const themeBtn = $('btnTheme');
+  const THEMES = ['auto', 'light', 'dark'];
+  function applyTheme(v) {
+    let actual = v;
+    if (v === 'auto') actual = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', actual);
+    themeBtn.textContent = v.charAt(0).toUpperCase() + v.slice(1);
+    localStorage.setItem(THEME_KEY, v);
+  }
+  let theme = localStorage.getItem(THEME_KEY) || 'auto';
+  applyTheme(theme);
+  themeBtn.addEventListener('click', () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; applyTheme(theme); });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (theme === 'auto') applyTheme('auto'); });
+
+  // ---------- status / toast ----------
+  let statusTimer;
+  function setStatus(msg, kind) {
+    const el = $('status');
+    el.textContent = msg || '';
+    el.style.color = kind === 'error' ? 'var(--danger)' : kind === 'ok' ? 'var(--ok)' : '';
+    clearTimeout(statusTimer);
+    if (msg) statusTimer = setTimeout(() => { el.textContent = ''; el.style.color = ''; }, 3500);
+  }
+  let toastTimer;
+  function toast(msg, kind) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = `toast${kind === 'error' ? ' error' : ''}`;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, kind === 'error' ? 5000 : 2200);
+  }
+
+  async function copyText(text) {
+    if (!text) { toast('Nothing to copy', 'error'); return; }
+    try { await navigator.clipboard.writeText(text); toast('Copied'); }
+    catch { toast('Copy failed', 'error'); }
+  }
+
+  // ---------- nav ----------
+  const navItems = $$('.nav-item[data-tool]');
+  const tools = $$('.tool[id^="tool-"]');
+  function showTool(name) {
+    tools.forEach((t) => { t.hidden = t.id !== `tool-${name}`; });
+    navItems.forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
+    localStorage.setItem('devstudio.tool', name);
+    const hash = `#${name}`;
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+  }
+  navItems.forEach((b) => b.addEventListener('click', () => showTool(b.dataset.tool)));
+  $('toolSearch').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase().trim();
+    navItems.forEach((b) => {
+      const match = !q || b.textContent.toLowerCase().includes(q) || b.dataset.tool.includes(q);
+      b.style.display = match ? '' : 'none';
+    });
+    $$('.nav-group').forEach((g) => {
+      const any = $$('.nav-item', g).some((b) => b.style.display !== 'none');
+      g.style.display = any ? '' : 'none';
+    });
+  });
+
+  // ---------- helpers ----------
+  const get = (id) => $(id).value;
+  const set = (id, v) => { $(id).value = v; };
+  const on = (id, fn) => $(id).addEventListener('click', fn);
+  function errMsg(e) { return e && e.message ? e.message : String(e); }
+  function safe(fn, okMsg) {
+    try { const r = fn(); if (okMsg) setStatus(okMsg, 'ok'); return r; }
+    catch (e) { setStatus(errMsg(e), 'error'); toast(errMsg(e), 'error'); }
+  }
+
+  // ---------- Base64 ----------
+  function utf8ToB64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64ToUtf8(b64) {
+    const clean = b64.replace(/\s+/g, '');
+    const bin = atob(clean);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  }
+  on('b64Enc', () => safe(() => set('b64Out', utf8ToB64(get('b64In'))), 'Encoded'));
+  on('b64Dec', () => safe(() => set('b64Out', b64ToUtf8(get('b64In'))), 'Decoded'));
+  on('b64Swap', () => { const a = get('b64In'); set('b64In', get('b64Out')); set('b64Out', a); });
+  on('b64Copy', () => copyText(get('b64Out')));
+  on('b64Clear', () => { set('b64In', ''); set('b64Out', ''); });
+
+  // ---------- URL ----------
+  on('urlEnc', () => safe(() => set('urlOut', encodeURIComponent(get('urlIn'))), 'Encoded'));
+  on('urlEncFull', () => safe(() => set('urlOut', encodeURI(get('urlIn'))), 'Encoded'));
+  on('urlDec', () => safe(() => set('urlOut', decodeURIComponent(get('urlIn').replace(/\+/g, '%20'))), 'Decoded'));
+  on('urlParse', () => safe(() => {
+    const raw = get('urlIn').trim();
+    let q = raw;
+    try { const u = new URL(raw); q = u.search.startsWith('?') ? u.search.slice(1) : (u.hash.startsWith('#?') ? u.hash.slice(2) : raw); }
+    catch { if (raw.includes('?')) q = raw.split('?').slice(1).join('?'); }
+    const params = new URLSearchParams(q);
+    const obj = {};
+    for (const [k, v] of params.entries()) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) {
+        if (Array.isArray(obj[k])) obj[k].push(v); else obj[k] = [obj[k], v];
+      } else obj[k] = v;
+    }
+    set('urlOut', JSON.stringify(obj, null, 2));
+  }, 'Parsed'));
+  on('urlSwap', () => { const a = get('urlIn'); set('urlIn', get('urlOut')); set('urlOut', a); });
+  on('urlCopy', () => copyText(get('urlOut')));
+  on('urlClear', () => { set('urlIn', ''); set('urlOut', ''); });
+
+  // ---------- HTML Entities ----------
+  const HTML_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function htmlEncode(s) { return s.replace(/[&<>"']/g, (c) => HTML_MAP[c]); }
+  function htmlDecode(s) {
+    const ta = document.createElement('textarea');
+    ta.innerHTML = s;
+    return ta.value;
+  }
+  on('htmlEnc', () => safe(() => set('htmlOut', htmlEncode(get('htmlIn'))), 'Encoded'));
+  on('htmlDec', () => safe(() => set('htmlOut', htmlDecode(get('htmlIn'))), 'Decoded'));
+  on('htmlSwap', () => { const a = get('htmlIn'); set('htmlIn', get('htmlOut')); set('htmlOut', a); });
+  on('htmlCopy', () => copyText(get('htmlOut')));
+  on('htmlClear', () => { set('htmlIn', ''); set('htmlOut', ''); });
+  // ---------- JWT ----------
+  function b64urlDecode(str) {
+    let s = str.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = s.length % 4;
+    if (pad === 2) s += '=='; else if (pad === 3) s += '='; else if (pad === 1) throw new Error('Invalid base64url string');
+    return b64ToUtf8(s);
+  }
+  function fmtTs(v) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    const ms = v > 1e12 ? v : v * 1000;
+    const d = new Date(ms);
+    if (isNaN(d.getTime())) return null;
+    return d.toISOString() + ' (' + d.toLocaleString() + ')';
+  }
+  on('jwtDec', () => safe(() => {
+    const token = get('jwtIn').trim();
+    if (!token) throw new Error('Paste a JWT token');
+    const parts = token.split('.');
+    if (parts.length < 2) throw new Error('JWT must have at least 2 dot-separated parts');
+    const header = JSON.parse(b64urlDecode(parts[0]));
+    const payload = JSON.parse(b64urlDecode(parts[1]));
+    set('jwtHeader', JSON.stringify(header, null, 2));
+    set('jwtPayload', JSON.stringify(payload, null, 2));
+    const meta = [];
+    if (payload.exp) meta.push(`exp: ${fmtTs(payload.exp)}`);
+    if (payload.iat) meta.push(`iat: ${fmtTs(payload.iat)}`);
+    if (payload.nbf) meta.push(`nbf: ${fmtTs(payload.nbf)}`);
+    if (payload.exp) {
+      const expMs = (payload.exp > 1e12 ? payload.exp : payload.exp * 1000);
+      meta.push(expMs < Date.now() ? 'EXPIRED' : 'not expired');
+    }
+    $('jwtMeta').textContent = meta.join(' · ');
+  }, 'Decoded'));
+  on('jwtClear', () => { set('jwtIn', ''); set('jwtHeader', ''); set('jwtPayload', ''); $('jwtMeta').textContent = ''; });
+
+  // ---------- JSON format ----------
+  function parseJsonInput(text) {
+    const t = text.trim();
+    if (!t) throw new Error('Input is empty');
+    return JSON.parse(t);
+  }
+  function sortKeysDeep(v) {
+    if (Array.isArray(v)) return v.map(sortKeysDeep);
+    if (v && typeof v === 'object') {
+      const out = {};
+      for (const k of Object.keys(v).sort()) out[k] = sortKeysDeep(v[k]);
+      return out;
+    }
+    return v;
+  }
+  on('jsonFmt', () => safe(() => { set('jsonOut', JSON.stringify(parseJsonInput(get('jsonIn')), null, 2)); }, 'Formatted'));
+  on('jsonMin', () => safe(() => { set('jsonOut', JSON.stringify(parseJsonInput(get('jsonIn')))); }, 'Minified'));
+  on('jsonVal', () => safe(() => {
+    const v = parseJsonInput(get('jsonIn'));
+    const kind = Array.isArray(v) ? 'array' : (v === null ? 'null' : typeof v);
+    const info = kind === 'array' ? `array (${v.length} items)` : kind === 'object' ? `object (${Object.keys(v).length} keys)` : kind;
+    $('jsonMeta').textContent = `Valid JSON: ${info}`;
+    setStatus(`Valid JSON: ${info}`, 'ok');
+  }));
+  on('jsonSort', () => safe(() => { set('jsonOut', JSON.stringify(sortKeysDeep(parseJsonInput(get('jsonIn'))), null, 2)); }, 'Keys sorted'));
+  on('jsonCopy', () => copyText(get('jsonOut')));
+  on('jsonClear', () => { set('jsonIn', ''); set('jsonOut', ''); $('jsonMeta').textContent = ''; });
+
+  // ---------- JSON Diff ----------
+  function diffValues(a, b, path, out) {
+    if (Object.is(a, b)) return;
+    const ta = Array.isArray(a) ? 'array' : (a === null ? 'null' : typeof a);
+    const tb = Array.isArray(b) ? 'array' : (b === null ? 'null' : typeof b);
+    if (ta !== tb) { out.push({ kind: 'type', path, a: ta, b: tb }); return; }
+    if (ta === 'array') {
+      const len = Math.max(a.length, b.length);
+      for (let i = 0; i < len; i++) {
+        const p = `${path}[${i}]`;
+        if (i >= a.length) out.push({ kind: 'add', path: p, value: b[i] });
+        else if (i >= b.length) out.push({ kind: 'del', path: p, value: a[i] });
+        else diffValues(a[i], b[i], p, out);
+      }
+      return;
+    }
+    if (ta === 'object') {
+      const keys = Array.from(new Set([...Object.keys(a), ...Object.keys(b)])).sort();
+      for (const k of keys) {
+        const p = path ? `${path}.${k}` : k;
+        if (!(k in a)) out.push({ kind: 'add', path: p, value: b[k] });
+        else if (!(k in b)) out.push({ kind: 'del', path: p, value: a[k] });
+        else diffValues(a[k], b[k], p, out);
+      }
+      return;
+    }
+    out.push({ kind: 'chg', path: path || '(root)', a, b });
+  }
+  function fmtVal(v) {
+    const s = JSON.stringify(v);
+    return s === undefined ? String(v) : (s.length > 120 ? s.slice(0, 117) + '...' : s);
+  }
+  on('jdiffRun', () => safe(() => {
+    const a = parseJsonInput(get('jdiffA'));
+    const b = parseJsonInput(get('jdiffB'));
+    const out = [];
+    diffValues(a, b, '', out);
+    const target = $('jdiffOut');
+    target.innerHTML = '';
+    if (!out.length) {
+      target.textContent = 'No differences. JSON values are equal.';
+      $('jdiffMeta').textContent = 'Equal';
+      return;
+    }
+    $('jdiffMeta').textContent = `${out.length} difference${out.length === 1 ? '' : 's'}`;
+    for (const d of out) {
+      const line = document.createElement('div');
+      if (d.kind === 'add') { line.className = 'diff-add'; line.textContent = `+ ${d.path} = ${fmtVal(d.value)}`; }
+      else if (d.kind === 'del') { line.className = 'diff-del'; line.textContent = `- ${d.path} = ${fmtVal(d.value)}`; }
+      else if (d.kind === 'type') { line.className = 'diff-chg'; line.textContent = `~ ${d.path} (type: ${d.a} → ${d.b})`; }
+      else { line.className = 'diff-chg'; line.textContent = `~ ${d.path}: ${fmtVal(d.a)} → ${fmtVal(d.b)}`; }
+      target.appendChild(line);
+    }
+  }));
+  on('jdiffSwap', () => { const a = get('jdiffA'); set('jdiffA', get('jdiffB')); set('jdiffB', a); });
+  on('jdiffClear', () => { set('jdiffA', ''); set('jdiffB', ''); $('jdiffOut').textContent = ''; $('jdiffMeta').textContent = ''; });
+  // ---------- CSV <-> JSON ----------
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else inQuotes = false;
+        } else field += c;
+      } else {
+        if (c === '"') inQuotes = true;
+        else if (c === ',') { row.push(field); field = ''; }
+        else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+        else if (c === '\r') { /* ignore */ }
+        else field += c;
+      }
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    return rows.filter(r => !(r.length === 1 && r[0] === ''));
+  }
+  function toCSV(rows) {
+    return rows.map(row => row.map(cell => {
+      const s = cell === null || cell === undefined ? '' : String(cell);
+      if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }).join(',')).join('\n');
+  }
+  on('csvToJson', () => safe(() => {
+    const rows = parseCSV(get('csvIn'));
+    if (!rows.length) throw new Error('No CSV rows found');
+    const useHeader = $('csvHeader').checked;
+    let out;
+    if (useHeader) {
+      const headers = rows[0];
+      out = rows.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, i) => { obj[h || `col_${i + 1}`] = r[i] ?? ''; });
+        return obj;
+      });
+    } else {
+      out = rows;
+    }
+    set('csvOut', JSON.stringify(out, null, 2));
+    $('csvMeta').textContent = `${out.length} row${out.length === 1 ? '' : 's'}`;
+  }, 'Converted to JSON'));
+  on('jsonToCsv', () => safe(() => {
+    const v = parseJsonInput(get('csvIn'));
+    if (!Array.isArray(v)) throw new Error('JSON must be an array');
+    if (!v.length) { set('csvOut', ''); $('csvMeta').textContent = '0 rows'; return; }
+    if (typeof v[0] === 'object' && v[0] !== null && !Array.isArray(v[0])) {
+      const headers = Array.from(v.reduce((set, row) => { Object.keys(row || {}).forEach(k => set.add(k)); return set; }, new Set()));
+      const rows = [headers, ...v.map(row => headers.map(h => {
+        const val = row ? row[h] : '';
+        if (val === null || val === undefined) return '';
+        if (typeof val === 'object') return JSON.stringify(val);
+        return String(val);
+      }))];
+      set('csvOut', toCSV(rows));
+      $('csvMeta').textContent = `${v.length} row${v.length === 1 ? '' : 's'}`;
+    } else {
+      const rows = v.map(r => Array.isArray(r) ? r : [r]);
+      set('csvOut', toCSV(rows));
+      $('csvMeta').textContent = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
+    }
+  }, 'Converted to CSV'));
+  on('csvCopy', () => copyText(get('csvOut')));
+  on('csvClear', () => { set('csvIn', ''); set('csvOut', ''); $('csvMeta').textContent = ''; });
+
+  // ---------- UUID / ULID ----------
+  function uuidv4() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const hex = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+  }
+  const ULID_ALPH = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  function ulid() {
+    let t = Date.now();
+    const timeChars = Array(10);
+    for (let i = 9; i >= 0; i--) { timeChars[i] = ULID_ALPH[t % 32]; t = Math.floor(t / 32); }
+    const rand = new Uint8Array(10);
+    crypto.getRandomValues(rand);
+    let randChars = '';
+    // encode 80 bits into 16 base32 chars
+    let val = 0, bits = 0;
+    for (let i = 0; i < rand.length; i++) {
+      val = (val << 8) | rand[i];
+      bits += 8;
+      while (bits >= 5) { bits -= 5; randChars += ULID_ALPH[(val >>> bits) & 31]; }
+    }
+    if (bits > 0) randChars += ULID_ALPH[(val << (5 - bits)) & 31];
+    return timeChars.join('') + randChars.slice(0, 16);
+  }
+  function genList(fn) {
+    const n = Math.max(1, Math.min(200, parseInt(get('uuidCount'), 10) || 1));
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(fn());
+    set('uuidOut', out.join('\n'));
+    setStatus(`Generated ${n}`, 'ok');
+  }
+  on('uuidGen', () => genList(uuidv4));
+  on('ulidGen', () => genList(ulid));
+  on('uuidCopy', () => copyText(get('uuidOut')));
+  on('uuidClear', () => set('uuidOut', ''));
+
+  // ---------- Hash ----------
+  async function shaHex(alg, text) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest(alg, data);
+    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  on('hashRun', async () => {
+    const text = get('hashIn');
+    try {
+      const [s1, s256, s384, s512] = await Promise.all([
+        shaHex('SHA-1', text), shaHex('SHA-256', text), shaHex('SHA-384', text), shaHex('SHA-512', text)
+      ]);
+      set('hashSha1', s1); set('hashSha256', s256); set('hashSha384', s384); set('hashSha512', s512);
+      setStatus('Hashes generated', 'ok');
+    } catch (e) { setStatus(errMsg(e), 'error'); toast(errMsg(e), 'error'); }
+  });
+  on('hashClear', () => { set('hashIn', ''); ['hashSha1','hashSha256','hashSha384','hashSha512'].forEach(id => set(id, '')); });
+  $$('[data-copy]').forEach(btn => btn.addEventListener('click', () => copyText(get(btn.dataset.copy))));
+  // ---------- Regex ----------
+  function getFlags() { return ( $('reG').checked ? 'g' : '') + ($('reI').checked ? 'i' : '') + ($('reM').checked ? 'm' : ''); }
+  on('reRun', () => safe(() => {
+    const pat = get('rePat');
+    if (!pat) throw new Error('Enter a regex pattern');
+    const flags = getFlags();
+    const re = new RegExp(pat, flags);
+    const text = get('reIn');
+    const out = [];
+    if (re.global) {
+      let m;
+      let guard = 0;
+      while ((m = re.exec(text)) !== null) {
+        out.push({ match: m[0], index: m.index, groups: m.slice(1), named: m.groups || null });
+        if (m[0] === '') { re.lastIndex++; }
+        if (++guard > 5000) { out.push({ note: 'Stopped after 5000 matches' }); break; }
+      }
+    } else {
+      const m = re.exec(text);
+      if (m) out.push({ match: m[0], index: m.index, groups: m.slice(1), named: m.groups || null });
+    }
+    $('reMeta').textContent = `${out.filter(x => x.match !== undefined).length} match(es)`;
+    $('reOut').textContent = out.length ? out.map((o, i) => {
+      if (o.note) return o.note;
+      let s = `#${i + 1}  index=${o.index}  match=${JSON.stringify(o.match)}`;
+      if (o.groups && o.groups.length) s += `\n    groups: ${JSON.stringify(o.groups)}`;
+      if (o.named && Object.keys(o.named).length) s += `\n    named: ${JSON.stringify(o.named)}`;
+      return s;
+    }).join('\n') : 'No matches.';
+  }));
+  on('reClear', () => { set('rePat', ''); set('reIn', ''); $('reOut').textContent = ''; $('reMeta').textContent = ''; });
+
+  // ---------- Epoch ----------
+  function renderEpoch(d) {
+    if (!(d instanceof Date) || isNaN(d.getTime())) throw new Error('Invalid date');
+    $('epLocal').textContent = d.toLocaleString();
+    $('epUtc').textContent = d.toISOString();
+    $('epSec').textContent = String(Math.floor(d.getTime() / 1000));
+    $('epMs').textContent = String(d.getTime());
+    const diff = d.getTime() - Date.now();
+    const abs = Math.abs(diff);
+    const sec = Math.round(abs / 1000);
+    const min = Math.round(sec / 60);
+    const hr = Math.round(min / 60);
+    const day = Math.round(hr / 24);
+    let rel;
+    if (sec < 60) rel = `${sec}s`;
+    else if (min < 60) rel = `${min}m`;
+    else if (hr < 48) rel = `${hr}h`;
+    else rel = `${day}d`;
+    $('epRel').textContent = diff === 0 ? 'now' : (diff > 0 ? `in ${rel}` : `${rel} ago`);
+  }
+  on('epNow', () => { const d = new Date(); set('epIn', String(Math.floor(d.getTime() / 1000))); set('epDateIn', d.toISOString()); safe(() => renderEpoch(d)); });
+  on('epToDate', () => safe(() => {
+    const raw = get('epIn').trim();
+    if (!raw) throw new Error('Enter an epoch value');
+    const n = Number(raw);
+    if (!Number.isFinite(n)) throw new Error('Epoch must be a number');
+    const ms = Math.abs(n) < 1e12 ? n * 1000 : n;
+    const d = new Date(ms);
+    set('epDateIn', d.toISOString());
+    renderEpoch(d);
+  }, 'Converted'));
+  on('epToEpoch', () => safe(() => {
+    const raw = get('epDateIn').trim();
+    if (!raw) throw new Error('Enter a date string');
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) throw new Error('Invalid date string');
+    set('epIn', String(Math.floor(d.getTime() / 1000)));
+    renderEpoch(d);
+  }, 'Converted'));
+  on('epClear', () => { set('epIn', ''); set('epDateIn', ''); ['epLocal','epUtc','epSec','epMs','epRel'].forEach(id => $(id).textContent = '-'); });
+
+  // ---------- Case / slug ----------
+  function wordsFrom(s) {
+    return s
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/[_\-./]+/g, ' ')
+      .replace(/[^A-Za-z0-9 ]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(w => w.toLowerCase());
+  }
+  function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function caseConvert(text) {
+    const w = wordsFrom(text);
+    if (!w.length) return {};
+    return {
+      'lowercase': w.join(' '),
+      'UPPERCASE': w.join(' ').toUpperCase(),
+      'Title Case': w.map(cap).join(' '),
+      'camelCase': w[0] + w.slice(1).map(cap).join(''),
+      'PascalCase': w.map(cap).join(''),
+      'snake_case': w.join('_'),
+      'SCREAMING_SNAKE': w.join('_').toUpperCase(),
+      'kebab-case': w.join('-'),
+      'dot.case': w.join('.'),
+      'slug': w.join('-').replace(/[^a-z0-9-]/g, '')
+    };
+  }
+  on('caseRun', () => {
+    const map = caseConvert(get('caseIn'));
+    const root = $('caseOut');
+    root.innerHTML = '';
+    const entries = Object.entries(map);
+    if (!entries.length) { setStatus('Enter some text', 'error'); return; }
+    for (const [label, value] of entries) {
+      const row = document.createElement('label');
+      row.className = 'hash-row';
+      const span = document.createElement('span');
+      span.textContent = label;
+      const input = document.createElement('input');
+      input.className = 'field mono';
+      input.readOnly = true;
+      input.value = value;
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', (e) => { e.preventDefault(); copyText(value); });
+      row.append(span, input, btn);
+      root.appendChild(row);
+    }
+    setStatus('Converted', 'ok');
+  });
+  on('caseCopyAll', () => {
+    const vals = $$('#caseOut input').map(i => i.value).join('\n');
+    copyText(vals);
+  });
+  on('caseClear', () => { set('caseIn', ''); $('caseOut').innerHTML = ''; });
+
+  // ---------- Lorem ----------
+  const LOREM_WORDS = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt in culpa qui officia deserunt mollit anim id est laborum'.split(' ');
+  function makeParagraph() {
+    const len = 40 + Math.floor(Math.random() * 35);
+    const words = [];
+    for (let i = 0; i < len; i++) words.push(LOREM_WORDS[Math.floor(Math.random() * LOREM_WORDS.length)]);
+    const s = words.join(' ');
+    return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+  }
+  on('loremGen', () => {
+    const n = Math.max(1, Math.min(20, parseInt(get('loremCount'), 10) || 3));
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(makeParagraph());
+    set('loremOut', out.join('\n\n'));
+  });
+  on('loremCopy', () => copyText(get('loremOut')));
+  on('loremClear', () => set('loremOut', ''));
+
+  // ---------- init ----------
+  const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'base64';
+  const exists = navItems.some(b => b.dataset.tool === initial);
+  showTool(exists ? initial : 'base64');
+
+  // prefill epoch with now for convenience
+  const now = new Date();
+  set('epIn', String(Math.floor(now.getTime() / 1000)));
+  set('epDateIn', now.toISOString());
+  renderEpoch(now);
+})();

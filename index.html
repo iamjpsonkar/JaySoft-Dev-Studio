@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Everyday developer utilities: encode/decode, format, convert, hash, test regex, and more. Runs entirely in your browser.">
+  <title>JaySoft Dev Studio</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="icons/icon32.png" alt="" width="22" height="22"><span>Dev Studio</span></div>
+    <span class="tagline">everyday developer utilities</span>
+    <div class="spacer"></div>
+    <span class="status" id="status" role="status" aria-live="polite"></span>
+    <button class="btn" id="btnTheme" title="Theme: auto / light / dark">Auto</button>
+  </header>
+
+  <div class="app">
+    <nav class="sidebar" id="sidebar" aria-label="Tools">
+      <div class="nav-search-wrap">
+        <input id="toolSearch" class="field nav-search" type="search" placeholder="Search tools…" aria-label="Search tools">
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Encode / Decode</div>
+        <button class="nav-item active" data-tool="base64">Base64</button>
+        <button class="nav-item" data-tool="url">URL Encode</button>
+        <button class="nav-item" data-tool="html">HTML Entities</button>
+        <button class="nav-item" data-tool="jwt">JWT Decode</button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Format / Data</div>
+        <button class="nav-item" data-tool="json">JSON Format</button>
+        <button class="nav-item" data-tool="jsondiff">JSON Diff</button>
+        <button class="nav-item" data-tool="csvjson">CSV ↔ JSON</button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Generate / Crypto</div>
+        <button class="nav-item" data-tool="uuid">UUID / ULID</button>
+        <button class="nav-item" data-tool="hash">Hash (SHA)</button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">Text / Time</div>
+        <button class="nav-item" data-tool="regex">Regex Tester</button>
+        <button class="nav-item" data-tool="epoch">Epoch / Time</button>
+        <button class="nav-item" data-tool="case">Case / Slug</button>
+        <button class="nav-item" data-tool="lorem">Lorem Ipsum</button>
+      </div>
+      <div class="nav-foot">Runs locally. No data leaves your browser.</div>
+    </nav>
+
+    <main class="main" id="main">
+      <!-- BASE64 -->
+      <section class="tool" id="tool-base64">
+        <div class="tool-head">
+          <div>
+            <h1>Base64 Encode / Decode</h1>
+            <p class="muted">Encode text to Base64 or decode Base64 back to text. UTF-8 safe.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="b64Enc">Encode</button>
+          <button class="btn" id="b64Dec">Decode</button>
+          <button class="btn" id="b64Swap">Swap ↕</button>
+          <button class="btn" id="b64Copy">Copy output</button>
+          <button class="btn" id="b64Clear">Clear</button>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Input</div>
+            <textarea id="b64In" class="editor" spellcheck="false" placeholder="Type or paste text here…"></textarea>
+          </label>
+          <label class="pane">
+            <div class="pane-label">Output</div>
+            <textarea id="b64Out" class="editor" spellcheck="false" placeholder="Result…" readonly></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- URL -->
+      <section class="tool" id="tool-url" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>URL Encode / Decode</h1>
+            <p class="muted">Encode or decode URL components and full query strings.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="urlEnc">Encode component</button>
+          <button class="btn" id="urlEncFull">Encode URI</button>
+          <button class="btn" id="urlDec">Decode</button>
+          <button class="btn" id="urlParse">Parse query params</button>
+          <button class="btn" id="urlSwap">Swap ↕</button>
+          <button class="btn" id="urlCopy">Copy output</button>
+          <button class="btn" id="urlClear">Clear</button>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Input</div>
+            <textarea id="urlIn" class="editor" spellcheck="false" placeholder="https://example.com?q=hello world&lang=en"></textarea>
+          </label>
+          <label class="pane">
+            <div class="pane-label">Output</div>
+            <textarea id="urlOut" class="editor" spellcheck="false" placeholder="Result…" readonly></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- HTML ENTITIES -->
+      <section class="tool" id="tool-html" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>HTML Entity Encode / Decode</h1>
+            <p class="muted">Escape special characters for HTML or decode entities back to text.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="htmlEnc">Encode</button>
+          <button class="btn" id="htmlDec">Decode</button>
+          <button class="btn" id="htmlSwap">Swap ↕</button>
+          <button class="btn" id="htmlCopy">Copy output</button>
+          <button class="btn" id="htmlClear">Clear</button>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Input</div>
+            <textarea id="htmlIn" class="editor" spellcheck="false" placeholder='<div class="hi">Tom &amp; Jerry</div>'></textarea>
+          </label>
+          <label class="pane">
+            <div class="pane-label">Output</div>
+            <textarea id="htmlOut" class="editor" spellcheck="false" placeholder="Result…" readonly></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- JWT -->
+      <section class="tool" id="tool-jwt" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>JWT Decoder</h1>
+            <p class="muted">Decode a JSON Web Token header and payload locally. Signature is not verified.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="jwtDec">Decode</button>
+          <button class="btn" id="jwtClear">Clear</button>
+          <span class="meta" id="jwtMeta"></span>
+        </div>
+        <div class="panes2 panes2-1">
+          <label class="pane">
+            <div class="pane-label">JWT Token</div>
+            <textarea id="jwtIn" class="editor" spellcheck="false" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+          </label>
+        </div>
+        <div class="panes2" style="margin-top:12px;">
+          <label class="pane">
+            <div class="pane-label">Header</div>
+            <textarea id="jwtHeader" class="editor small" spellcheck="false" readonly></textarea>
+          </label>
+          <label class="pane">
+            <div class="pane-label">Payload</div>
+            <textarea id="jwtPayload" class="editor small" spellcheck="false" readonly></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- JSON FORMAT -->
+      <section class="tool" id="tool-json" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>JSON Format / Validate</h1>
+            <p class="muted">Pretty-print, minify, and validate JSON.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="jsonFmt">Pretty print</button>
+          <button class="btn" id="jsonMin">Minify</button>
+          <button class="btn" id="jsonVal">Validate</button>
+          <button class="btn" id="jsonSort">Sort keys</button>
+          <button class="btn" id="jsonCopy">Copy output</button>
+          <button class="btn" id="jsonClear">Clear</button>
+          <span class="meta" id="jsonMeta"></span>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Input</div>
+            <textarea id="jsonIn" class="editor" spellcheck="false" placeholder='{"name":"dev","ok":true,"items":[1,2,3]}'></textarea>
+          </label>
+          <label class="pane">
+            <div class="pane-label">Output</div>
+            <textarea id="jsonOut" class="editor" spellcheck="false" placeholder="Result…" readonly></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- JSON DIFF -->
+      <section class="tool" id="tool-jsondiff" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>JSON Diff</h1>
+            <p class="muted">Compare two JSON values and see structural differences.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="jdiffRun">Compare</button>
+          <button class="btn" id="jdiffSwap">Swap ↕</button>
+          <button class="btn" id="jdiffClear">Clear</button>
+          <span class="meta" id="jdiffMeta"></span>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Left (A)</div>
+            <textarea id="jdiffA" class="editor" spellcheck="false" placeholder='{"a":1,"b":2}'></textarea>
+          </label>
+          <label class="pane">
+            <div class="pane-label">Right (B)</div>
+            <textarea id="jdiffB" class="editor" spellcheck="false" placeholder='{"a":1,"b":3,"c":4}'></textarea>
+          </label>
+        </div>
+        <div class="pane" style="margin-top:12px;">
+          <div class="pane-label">Differences</div>
+          <pre id="jdiffOut" class="editor out-pre" aria-live="polite"></pre>
+        </div>
+      </section>
+
+      <!-- CSV JSON -->
+      <section class="tool" id="tool-csvjson" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>CSV ↔ JSON</h1>
+            <p class="muted">Convert CSV to JSON array (and JSON array of objects back to CSV).</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="csvToJson">CSV → JSON</button>
+          <button class="btn" id="jsonToCsv">JSON → CSV</button>
+          <button class="btn" id="csvCopy">Copy output</button>
+          <button class="btn" id="csvClear">Clear</button>
+          <label class="check"><input type="checkbox" id="csvHeader" checked> First row is header</label>
+          <span class="meta" id="csvMeta"></span>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Input</div>
+            <textarea id="csvIn" class="editor" spellcheck="false" placeholder="name,age&#10;Alice,30&#10;Bob,25"></textarea>
+          </label>
+          <label class="pane">
+            <div class="pane-label">Output</div>
+            <textarea id="csvOut" class="editor" spellcheck="false" placeholder="Result…" readonly></textarea>
+          </label>
+        </div>
+      </section>
+      <!-- UUID -->
+      <section class="tool" id="tool-uuid" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>UUID / ULID Generator</h1>
+            <p class="muted">Generate random UUID v4 identifiers (or ULID-like sortable IDs).</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <label class="check">Count <input id="uuidCount" class="field" type="number" min="1" max="200" value="5" style="width:5em"></label>
+          <button class="btn primary" id="uuidGen">Generate UUID v4</button>
+          <button class="btn" id="ulidGen">Generate ULID</button>
+          <button class="btn" id="uuidCopy">Copy</button>
+          <button class="btn" id="uuidClear">Clear</button>
+        </div>
+        <div class="pane">
+          <div class="pane-label">Output</div>
+          <textarea id="uuidOut" class="editor" spellcheck="false" placeholder="Generated IDs will appear here…"></textarea>
+        </div>
+      </section>
+
+      <!-- HASH -->
+      <section class="tool" id="tool-hash" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>Hash Generator</h1>
+            <p class="muted">Compute SHA hashes of text using the browser's Web Crypto API.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="hashRun">Generate hashes</button>
+          <button class="btn" id="hashClear">Clear</button>
+        </div>
+        <div class="pane">
+          <div class="pane-label">Input</div>
+          <textarea id="hashIn" class="editor small" spellcheck="false" placeholder="Text to hash…"></textarea>
+        </div>
+        <div class="hash-grid">
+          <label class="hash-row"><span>SHA-1</span><input id="hashSha1" class="field mono" readonly><button class="btn" data-copy="hashSha1">Copy</button></label>
+          <label class="hash-row"><span>SHA-256</span><input id="hashSha256" class="field mono" readonly><button class="btn" data-copy="hashSha256">Copy</button></label>
+          <label class="hash-row"><span>SHA-384</span><input id="hashSha384" class="field mono" readonly><button class="btn" data-copy="hashSha384">Copy</button></label>
+          <label class="hash-row"><span>SHA-512</span><input id="hashSha512" class="field mono" readonly><button class="btn" data-copy="hashSha512">Copy</button></label>
+        </div>
+      </section>
+
+      <!-- REGEX -->
+      <section class="tool" id="tool-regex" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>Regex Tester</h1>
+            <p class="muted">Test a JavaScript regular expression against sample text.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <label class="check">Pattern <input id="rePat" class="field mono" style="min-width:240px" placeholder="(\w+)@(\w+\.\w+)"></label>
+          <label class="check"><input type="checkbox" id="reG" checked> g</label>
+          <label class="check"><input type="checkbox" id="reI"> i</label>
+          <label class="check"><input type="checkbox" id="reM"> m</label>
+          <button class="btn primary" id="reRun">Test</button>
+          <button class="btn" id="reClear">Clear</button>
+          <span class="meta" id="reMeta"></span>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Test text</div>
+            <textarea id="reIn" class="editor" spellcheck="false" placeholder="Paste sample text here…"></textarea>
+          </label>
+          <div class="pane">
+            <div class="pane-label">Matches</div>
+            <pre id="reOut" class="editor out-pre" aria-live="polite"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- EPOCH -->
+      <section class="tool" id="tool-epoch" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>Epoch / Timestamp Converter</h1>
+            <p class="muted">Convert Unix timestamps to human dates and back.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="epNow">Now</button>
+          <button class="btn" id="epToDate">Epoch → Date</button>
+          <button class="btn" id="epToEpoch">Date → Epoch</button>
+          <button class="btn" id="epClear">Clear</button>
+        </div>
+        <div class="panes2">
+          <label class="pane">
+            <div class="pane-label">Epoch (seconds or ms)</div>
+            <input id="epIn" class="field mono" style="width:100%;padding:10px;" placeholder="1718800000">
+            <div class="pane-label" style="margin-top:12px;">Date (ISO / local)</div>
+            <input id="epDateIn" class="field mono" style="width:100%;padding:10px;" placeholder="2026-06-19T12:00:00Z">
+          </label>
+          <div class="pane">
+            <div class="pane-label">Result</div>
+            <div class="kv" id="epOut">
+              <div class="kv-row"><span>Local</span><code id="epLocal">-</code></div>
+              <div class="kv-row"><span>UTC (ISO)</span><code id="epUtc">-</code></div>
+              <div class="kv-row"><span>Epoch seconds</span><code id="epSec">-</code></div>
+              <div class="kv-row"><span>Epoch millis</span><code id="epMs">-</code></div>
+              <div class="kv-row"><span>Relative</span><code id="epRel">-</code></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CASE -->
+      <section class="tool" id="tool-case" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>Case / Slug Converter</h1>
+            <p class="muted">Convert text between common naming and casing styles.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <button class="btn primary" id="caseRun">Convert</button>
+          <button class="btn" id="caseCopyAll">Copy all</button>
+          <button class="btn" id="caseClear">Clear</button>
+        </div>
+        <div class="pane">
+          <div class="pane-label">Input</div>
+          <textarea id="caseIn" class="editor small" spellcheck="false" placeholder="Hello world from Dev Studio"></textarea>
+        </div>
+        <div class="hash-grid" id="caseOut"></div>
+      </section>
+
+      <!-- LOREM -->
+      <section class="tool" id="tool-lorem" hidden>
+        <div class="tool-head">
+          <div>
+            <h1>Lorem Ipsum Generator</h1>
+            <p class="muted">Generate placeholder text for mockups and tests.</p>
+          </div>
+        </div>
+        <div class="tool-actions">
+          <label class="check">Paragraphs <input id="loremCount" class="field" type="number" min="1" max="20" value="3" style="width:5em"></label>
+          <button class="btn primary" id="loremGen">Generate</button>
+          <button class="btn" id="loremCopy">Copy</button>
+          <button class="btn" id="loremClear">Clear</button>
+        </div>
+        <div class="pane">
+          <div class="pane-label">Output</div>
+          <textarea id="loremOut" class="editor" spellcheck="false" placeholder="Generated text…"></textarea>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
