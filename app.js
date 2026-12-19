@@ -7,12 +7,16 @@
   // ---------- theme ----------
   const THEME_KEY = 'devstudio.theme';
   const themeBtn = $('btnTheme');
+  const themeLabel = $('themeLabel');
   const THEMES = ['auto', 'light', 'dark'];
   function applyTheme(v) {
     let actual = v;
     if (v === 'auto') actual = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', actual);
-    themeBtn.textContent = v.charAt(0).toUpperCase() + v.slice(1);
+    const label = v.charAt(0).toUpperCase() + v.slice(1);
+    if (themeLabel) themeLabel.textContent = label;
+    else themeBtn.textContent = label;
+    themeBtn.title = `Theme: ${label}`;
     localStorage.setItem(THEME_KEY, v);
   }
   let theme = localStorage.getItem(THEME_KEY) || 'auto';
@@ -41,25 +45,61 @@
 
   async function copyText(text) {
     if (!text) { toast('Nothing to copy', 'error'); return; }
-    try { await navigator.clipboard.writeText(text); toast('Copied'); }
-    catch { toast('Copy failed', 'error'); }
+    try { await navigator.clipboard.writeText(text); toast('Copied to clipboard'); }
+    catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        toast('Copied to clipboard');
+      } catch { toast('Copy failed', 'error'); }
+    }
   }
 
   // ---------- nav ----------
   const navItems = $$('.nav-item[data-tool]');
   const tools = $$('.tool[id^="tool-"]');
+  const topbarHeading = $('topbarHeading');
+  const sidebar = $('sidebar');
+  const overlay = $('overlay');
+  const menuBtn = $('btnMenu');
+  function setMenu(open) {
+    if (!sidebar) return;
+    sidebar.classList.toggle('open', !!open);
+    if (overlay) overlay.hidden = !open;
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (menuBtn) menuBtn.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
+  if (overlay) overlay.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setMenu(false);
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !document.activeElement?.isContentEditable) {
+        e.preventDefault(); $('toolSearch').focus();
+      }
+    }
+  });
+
   function showTool(name) {
     tools.forEach((t) => { t.hidden = t.id !== `tool-${name}`; });
     navItems.forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
+    const active = navItems.find((b) => b.dataset.tool === name);
+    const label = active ? active.textContent.trim() : name;
+    if (topbarHeading) topbarHeading.textContent = label;
     localStorage.setItem('devstudio.tool', name);
     const hash = `#${name}`;
     if (location.hash !== hash) history.replaceState(null, '', hash);
+    setMenu(false);
+    const main = $('main');
+    if (main) main.scrollTop = 0;
   }
   navItems.forEach((b) => b.addEventListener('click', () => showTool(b.dataset.tool)));
   $('toolSearch').addEventListener('input', (e) => {
     const q = e.target.value.toLowerCase().trim();
     navItems.forEach((b) => {
-      const match = !q || b.textContent.toLowerCase().includes(q) || b.dataset.tool.includes(q);
+      const text = b.textContent.toLowerCase();
+      const match = !q || text.includes(q) || b.dataset.tool.includes(q);
       b.style.display = match ? '' : 'none';
     });
     $$('.nav-group').forEach((g) => {
