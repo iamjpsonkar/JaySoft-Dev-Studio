@@ -581,6 +581,7 @@
                 </select>
                 <input id="apiUrl" class="field mono" style="flex:1;min-width:220px" placeholder="https://api.example.com/v1/{{resource}}">
                 <button class="btn primary" id="apiSend">Send</button>
+                <button class="btn ghost-btn danger-hover" id="apiCancel" disabled>Cancel</button>
                 <select id="apiCodeLang" class="field" style="width:auto" title="Code snippet">
                   <option value="curl">cURL</option>
                   <option value="fetch">JS fetch</option>
@@ -651,7 +652,7 @@
               </div>
 
               <div class="response-head">
-                <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta">No request sent</span></div>
+                <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta" aria-live="polite">No request sent</span></div>
                 <div class="actions-spacer"></div>
                 <button class="btn ghost-btn" id="apiCopyRes">Copy body</button>
                 <button class="btn ghost-btn" id="apiDownloadRes">Download</button>

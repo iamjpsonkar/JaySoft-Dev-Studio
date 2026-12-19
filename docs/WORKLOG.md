@@ -66,4 +66,18 @@ Newest first. Record what was done, verification, and the current/next state.
 - `node --check app.js` passes; Playwright smoke test covered mocked send, status/byte pills, filtering, tests reading response state, side toggle, persistence, and page errors.
 
 ### Next
-- Move to issue `#2` on a new `DST-2` branch from updated `main`.
+- Moved to issue `#2` on branch `DST-2`; see section below.
+
+## 2026-12-19 — Issue #2 request lifecycle
+
+### Done
+- Pulled merged PR #48 into `main` and created `DST-2`.
+- Added disabled/loading Send state, a Cancel button backed by `AbortController`, and distinct status hints/pills for canceled, timeout, network/CORS, and successful responses.
+- Added request-token and active-tab guards so aborted or superseded responses cannot overwrite the current view.
+- Cleared response state when switching, closing, duplicating, or creating API request tabs.
+
+### Current status
+- Issue `#2` completed on branch `DST-2`; `node --check app.js` and a Playwright smoke test pass.
+
+### Next
+- Move to issue `#3` (`[API] Harden response viewer: size cap, content types, no-body states, pretty/raw`) on a new `DST-3` branch from updated `main`.
