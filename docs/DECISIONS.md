@@ -1,0 +1,40 @@
+# Decisions Log
+
+Record meaningful decisions so future changes stay consistent. Newest first.
+
+## 2026-12-19 — Initial project scaffold
+
+### D1: Static site, no framework/build
+- **Decision:** Plain HTML/CSS/vanilla JS (ES module), no React/Vite/npm runtime deps.
+- **Why:** Matches the "runs in browser / GitHub Pages / no data leaves machine" goal; minimal maintenance; easy to host and audit.
+- **Consequence:** Keep logic simple; split into modules only when `app.js` grows.
+
+### D2: GitHub Pages deployment from `main` root
+- **Decision:** Host via GitHub Pages, deploy from branch `main` path `/`. Added `.nojekyll`.
+- **Why:** No build step; simplest static hosting; public URL for sharing.
+- **Consequence:** `index.html` must remain at repo root; avoid Jekyll-processed paths issues.
+
+### D3: Client-side only / privacy
+- **Decision:** No network calls for tool operations; no analytics; no data storage beyond local theme/tool preference in `localStorage`.
+- **Why:** Developer utilities often handle sensitive data (tokens, payloads). Local-only is the trust model.
+- **Consequence:** Features that need network (e.g. real API client) are out of scope unless explicitly opt-in and clearly labeled.
+
+### D4: JWT decode-only (no signature verification)
+- **Decision:** Decode header/payload and show expiry; do not verify signatures.
+- **Why:** Verification requires secret/key handling and algorithm support; easy to misuse. Decode-only covers the common debugging need.
+- **Consequence:** UI states "Signature is not verified". Verification can be added later as an explicit opt-in tool.
+
+### D5: Hash = SHA family via Web Crypto
+- **Decision:** Use `crypto.subtle.digest` for SHA-1/256/384/512.
+- **Why:** Native, fast, no dependency.
+- **Consequence:** MD5/non-WebCrypto hashes would need a small JS implementation or library; defer until requested.
+
+### D6: Tool UI pattern
+- **Decision:** One sidebar nav item per tool; one `<section class="tool" id="tool-...">` per tool; shared helpers (`$`, `setStatus`, `toast`, `copyText`, `safe`).
+- **Why:** Consistent, easy to add tools without touching unrelated ones.
+- **Consequence:** New tools follow the same pattern; keep IDs/naming consistent (`<tool>In/Out/Meta`).
+
+### D7: Repo/docs structure for AI continuity
+- **Decision:** Maintain `docs/PROJECT_CONTEXT.md`, `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/WORKLOG.md`.
+- **Why:** User requested durable context so any AI can understand what exists, what was decided, and what's next.
+- **Consequence:** Update docs as part of each meaningful change.
