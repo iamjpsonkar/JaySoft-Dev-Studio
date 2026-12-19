@@ -38,3 +38,8 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 - **Decision:** Maintain `docs/PROJECT_CONTEXT.md`, `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/WORKLOG.md`.
 - **Why:** User requested durable context so any AI can understand what exists, what was decided, and what's next.
 - **Consequence:** Update docs as part of each meaningful change.
+
+### D8: API response state is in-memory and unfiltered
+- **Decision:** Keep latest response body, headers, status, and timing in module-scoped variables; filtering reads those variables without mutating them.
+- **Why:** Rendered/filtered text is not a reliable source of truth, and missing state caused runtime errors after the compact UI rewrite.
+- **Consequence:** State lasts for the current page session only; clear/new sends replace it, and stale cross-tab responses remain a separate backlog item.

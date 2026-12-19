@@ -45,5 +45,5 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] Open tools as persistent, closable workspace tabs (localStorage)
 - [x] Customizable workbench: hide/resize sidebar, reorder/collapse nav groups, hide/resize split panes
 - [x] Compact, full-screen layout with dense controls, subtle transitions, and connected tab surfaces
-- [x] API client with request tabs, history, collections, environments, import/export, code snippets (cURL/fetch/Python), response filtering, and simple response tests
+- [x] API client with request tabs, history, collections, environments, import/export, code snippets (cURL/fetch/Python), response filtering, and simple response tests (filter/tests read latest in-memory response; side-panel toggle persists)
 

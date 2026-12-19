@@ -62,7 +62,8 @@ Newest first. Record what was done, verification, and the current/next state.
 - Updated `docs/PROJECT_CONTEXT.md` to point to `AGENTS.md` and the new branch/commit rules.
 
 ### Current status
-- Issue work has not started; no `DST-*` branch has been created yet.
+- Issue `#1` completed on branch `DST-1`; response state, byte formatting, response filtering, simple tests, and the side-panel toggle are implemented and smoke-tested.
+- `node --check app.js` passes; Playwright smoke test covered mocked send, status/byte pills, filtering, tests reading response state, side toggle, persistence, and page errors.
 
 ### Next
-- Start with issue `#1` on branch `DST-1` from current `main`.
+- Move to issue `#2` on a new `DST-2` branch from updated `main`.

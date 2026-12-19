@@ -25,6 +25,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [ ] Persistent per-tool input (opt-in) with clear privacy note
 
 ## Quality / platform
+- [x] Fix API response state regressions from compact UI work (#1) — response body/headers/status/time now feed filter/tests; side toggle persists
 - [ ] Add small automated smoke tests (Playwright) and a test script
 - [ ] Add `LICENSE` file (MIT stated in README)
 - [ ] PWA/offline manifest (optional)
