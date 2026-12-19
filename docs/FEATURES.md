@@ -46,4 +46,5 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] Customizable workbench: hide/resize sidebar, reorder/collapse nav groups, hide/resize split panes
 - [x] Compact, full-screen layout with dense controls, subtle transitions, and connected tab surfaces
 - [x] API client with request tabs, history, collections, environments, import/export, code snippets (cURL/fetch/Python), response filtering, and simple response tests (filter/tests read latest in-memory response; side-panel toggle persists)
+- [x] API request lifecycle: disabled/loading Send, Cancel via AbortController, distinct canceled/timeout/network/success states, and stale-response guards across tab switches
 

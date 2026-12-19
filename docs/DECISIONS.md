@@ -42,4 +42,9 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 ### D8: API response state is in-memory and unfiltered
 - **Decision:** Keep latest response body, headers, status, and timing in module-scoped variables; filtering reads those variables without mutating them.
 - **Why:** Rendered/filtered text is not a reliable source of truth, and missing state caused runtime errors after the compact UI rewrite.
-- **Consequence:** State lasts for the current page session only; clear/new sends replace it, and stale cross-tab responses remain a separate backlog item.
+- **Consequence:** State lasts for the current page session only; clear/new sends replace it, and stale responses are guarded by D9.
+
+### D9: API requests use token + tab guards
+- **Decision:** Each send increments a request token and records the active tab; cancellation/timeout/tab changes invalidate the token, and late responses must match both token and tab before updating state.
+- **Why:** `AbortController` does not guarantee an already-resolving fetch stops immediately, and switching request tabs can otherwise let an old response overwrite a newer view.
+- **Consequence:** Canceled, timeout, network/CORS, and success states have distinct status hints and pills; response state is cleared when switching, closing, duplicating, or creating tabs.

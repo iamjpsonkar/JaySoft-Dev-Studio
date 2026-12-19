@@ -870,6 +870,53 @@
   let apiLastStatus = 0;
   let apiLastTimeMs = 0;
 
+  let apiRequestSeq = 0;
+  let apiRequestPending = false;
+  let activeController = null;
+  let activeCancelReason = '';
+
+  function setApiStatusHint(text, state) {
+    const el = $('apiStatusMeta');
+    if (!el) return;
+    el.textContent = text;
+    el.className = `pane-hint${state ? ' state-' + state : ''}`;
+  }
+  function setApiRequestPending(pending, token) {
+    if (token != null && token !== apiRequestSeq) return;
+    apiRequestPending = !!pending;
+    const send = $('apiSend');
+    const cancel = $('apiCancel');
+    if (send) { send.disabled = apiRequestPending; send.textContent = apiRequestPending ? 'Sending…' : 'Send'; }
+    if (cancel) cancel.disabled = !apiRequestPending;
+  }
+  function isCurrentApiRequest(token, tabId) {
+    return token === apiRequestSeq && (!tabId || tabId === activeTabId);
+  }
+  function cancelActiveRequest(reason = 'Canceled') {
+    if (!apiRequestPending) return;
+    activeCancelReason = reason;
+    apiRequestSeq++;
+    setApiRequestPending(false);
+    if (activeController) {
+      try { activeController.abort(); } catch {}
+      activeController = null;
+    }
+    clearApiResponseState(reason, 'warn');
+    const meta = $('apiResMeta');
+    if (meta) meta.innerHTML = `<span class="res-pill warn">${escapeAttr(reason)}</span>`;
+  }
+  function clearApiResponseState(message = 'No request sent', state = '') {
+    apiLastBody = ''; apiLastHeaders = ''; apiLastStatus = 0; apiLastTimeMs = 0;
+    applyResponseFilter();
+    const meta = $('apiResMeta');
+    if (meta) meta.innerHTML = '';
+    setApiStatusHint(message, state);
+    const testRoot = $('apiTestsResults');
+    if (testRoot) testRoot.innerHTML = '';
+    const testMeta = $('apiTestsMeta');
+    if (testMeta) testMeta.textContent = 'No tests run';
+  }
+
   function fmtBytes(bytes) {
     const n = Number(bytes) || 0;
     if (n < 1024) return `${n} B`;
@@ -1261,15 +1308,21 @@
 
   // send
   on('apiSend', async () => {
-    const outBody = $('apiResBody');
     const outHeaders = $('apiResHeaders');
     const meta = $('apiResMeta');
-    const statusMeta = $('apiStatusMeta');
-    meta.innerHTML = '';
-    outBody.textContent = 'Loading...';
-    outHeaders.textContent = '';
-    statusMeta.textContent = 'Sending...';
     const reqSnapshot = collectRequest();
+    const requestToken = ++apiRequestSeq;
+    const requestTabId = activeTabId;
+    activeCancelReason = '';
+    setApiRequestPending(true, requestToken);
+    outHeaders.textContent = '';
+    meta.innerHTML = '';
+    $('apiResBody').textContent = 'Loading...';
+    setApiStatusHint('Sending...', 'loading');
+
+    let controller = null;
+    let timer = null;
+    let timedOut = false;
     try {
       const url = buildUrl();
       const method = $('apiMethod').value;
@@ -1303,15 +1356,15 @@
       }
 
       const timeout = Math.max(0, parseInt(get('apiTimeout') || '30000', 10) || 30000);
-      const controller = new AbortController();
-      const timer = timeout > 0 ? setTimeout(() => controller.abort(), timeout) : null;
+      controller = new AbortController();
+      activeController = controller;
+      timer = timeout > 0 ? setTimeout(() => { timedOut = true; controller.abort(); }, timeout) : null;
       const started = performance.now();
-      let res;
-      try {
-        res = await fetch(url, { method, headers, body, mode: 'cors', signal: controller.signal });
-      } finally { if (timer) clearTimeout(timer); }
+      const res = await fetch(url, { method, headers, body, mode: 'cors', signal: controller.signal });
+      if (!isCurrentApiRequest(requestToken, requestTabId)) return;
       const ms = Math.round(performance.now() - started);
       const text = await res.text();
+      if (!isCurrentApiRequest(requestToken, requestTabId)) return;
       let pretty = text;
       try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
       apiLastBody = pretty || '(empty response)';
@@ -1323,7 +1376,7 @@
       applyResponseFilter();
       const size = new Blob([text]).size;
       const ok = res.ok;
-      statusMeta.textContent = `${res.status} ${res.statusText}`;
+      setApiStatusHint(`${res.status} ${res.statusText}`, ok ? 'ok' : 'error');
       meta.innerHTML = [
         `<span class="res-pill ${ok ? 'ok' : 'err'}">${res.status} ${escapeAttr(res.statusText || '')}</span>`,
         `<span class="res-pill">${ms} ms</span>`,
@@ -1334,18 +1387,29 @@
       if (!ok) setStatus(`HTTP ${res.status}`, 'error'); else setStatus(`HTTP ${res.status} (${ms} ms)`, 'ok');
       runApiTests();
     } catch (e) {
-      const msg = e && e.name === 'AbortError' ? 'Request timed out' : (e && e.message ? e.message : String(e));
+      if (!isCurrentApiRequest(requestToken, requestTabId)) return;
+      const aborted = e?.name === 'AbortError';
+      const canceled = aborted && !!activeCancelReason;
+      const timeoutHit = aborted && timedOut && !canceled;
+      const label = canceled ? 'Canceled' : timeoutHit ? 'Timeout' : 'Network / CORS error';
+      const msg = canceled ? activeCancelReason : timeoutHit ? 'Request timed out' : (e?.message ? e.message : String(e));
       apiLastBody = msg;
       apiLastHeaders = '';
       apiLastStatus = 0;
       apiLastTimeMs = 0;
       applyResponseFilter();
-      statusMeta.textContent = 'Request failed';
-      meta.innerHTML = `<span class="res-pill err">${escapeAttr(e?.name === 'AbortError' ? 'Timeout' : 'Network / CORS error')}</span>`;
-      addHistory({ method: reqSnapshot.method, url: reqSnapshot.url, status: 'Error', when: Date.now(), request: reqSnapshot });
-      setStatus(msg, 'error');
+      setApiStatusHint(label, canceled ? 'warn' : 'error');
+      meta.innerHTML = `<span class="res-pill ${canceled ? 'warn' : 'err'}">${escapeAttr(label)}</span>`;
+      addHistory({ method: reqSnapshot.method, url: reqSnapshot.url, status: label, when: Date.now(), request: reqSnapshot });
+      setStatus(msg, canceled ? '' : 'error');
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (activeController === controller) activeController = null;
+      if (isCurrentApiRequest(requestToken, requestTabId)) activeCancelReason = '';
+      setApiRequestPending(false, requestToken);
     }
   });
+  on('apiCancel', () => cancelActiveRequest('Canceled'));
 
   on('apiCopyRes', () => copyText($('apiResBody').textContent));
   on('apiDownloadRes', () => {
@@ -1354,14 +1418,9 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'response.txt'; a.click(); URL.revokeObjectURL(a.href);
   });
   on('apiClear', () => {
+    cancelActiveRequest('Canceled');
     set('apiUrl', ''); set('apiBody', ''); set('apiReqName','');
-    apiLastBody = ''; apiLastHeaders = ''; apiLastStatus = 0; apiLastTimeMs = 0;
-    applyResponseFilter();
-    $('apiResMeta').innerHTML = ''; $('apiStatusMeta').textContent = 'No request sent';
-    const testRoot = $('apiTestsResults');
-    if (testRoot) testRoot.innerHTML = '';
-    const testMeta = $('apiTestsMeta');
-    if (testMeta) testMeta.textContent = 'No tests run';
+    clearApiResponseState();
     setKvRows(apiParams, [], [{key:'',value:'',enabled:true}]);
   });
 
@@ -1415,7 +1474,7 @@
       const code = generateCode(lang);
       $('apiResBody').textContent = code;
       $('apiResMeta').innerHTML = `<span class="res-pill">${escapeAttr(lang)} snippet</span>`;
-      $('apiStatusMeta').textContent = 'Code snippet';
+      setApiStatusHint('Code snippet');
       setStatus('Code snippet generated');
     } catch (e) { setStatus('Code gen failed: ' + errMsg(e), 'error'); }
   });
@@ -1450,14 +1509,23 @@
           if (list.length <= 1) return;
           list = list.filter(x => x.id !== t.id);
           setTabs(list);
-          if (activeTabId === t.id) { activeTabId = list[0].id; loadRequest(list[0].req); }
+          if (activeTabId === t.id) {
+            cancelActiveRequest('Canceled — tab closed');
+            activeTabId = list[0].id;
+            clearApiResponseState();
+            loadRequest(list[0].req);
+          }
           localStorage.setItem('devstudio.api.activeTab', activeTabId);
           renderReqTabs();
           return;
         }
         saveActiveTab();
-        activeTabId = t.id;
-        localStorage.setItem('devstudio.api.activeTab', activeTabId);
+        if (activeTabId !== t.id) {
+          cancelActiveRequest('Canceled — switched tab');
+          activeTabId = t.id;
+          localStorage.setItem('devstudio.api.activeTab', activeTabId);
+          clearApiResponseState();
+        }
         loadRequest(t.req);
         renderReqTabs();
       });
@@ -1473,8 +1541,8 @@
     setTabs(tabs);
   }
   function syncTabFromUI() { saveActiveTab(); renderReqTabs(); }
-  on('apiNewTab', () => { saveActiveTab(); const tabs = getTabs(); const t = newTabData({method:'GET',url:'',params:[{key:'',value:'',enabled:true}],headers:[{key:'Accept',value:'application/json',enabled:true}],bodyType:'json',body:'',formData:[],authType:'none',auth:{},timeout:30000,name:''}); tabs.push(t); setTabs(tabs); activeTabId = t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); loadRequest(t.req); renderReqTabs(); });
-  on('apiDupReq', () => { saveActiveTab(); const tabs = getTabs(); const cur = tabs.find(x=>x.id===activeTabId); const t = newTabData(JSON.parse(JSON.stringify(cur?.req || collectRequest()))); t.name = (t.req.name || 'Request') + ' copy'; tabs.push(t); setTabs(tabs); activeTabId=t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); loadRequest(t.req); renderReqTabs(); });
+  on('apiNewTab', () => { cancelActiveRequest('Canceled — new tab'); saveActiveTab(); const tabs = getTabs(); const t = newTabData({method:'GET',url:'',params:[{key:'',value:'',enabled:true}],headers:[{key:'Accept',value:'application/json',enabled:true}],bodyType:'json',body:'',formData:[],authType:'none',auth:{},timeout:30000,name:''}); tabs.push(t); setTabs(tabs); activeTabId = t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); clearApiResponseState(); loadRequest(t.req); renderReqTabs(); });
+  on('apiDupReq', () => { cancelActiveRequest('Canceled — duplicated tab'); saveActiveTab(); const tabs = getTabs(); const cur = tabs.find(x=>x.id===activeTabId); const t = newTabData(JSON.parse(JSON.stringify(cur?.req || collectRequest()))); t.name = (t.req.name || 'Request') + ' copy'; tabs.push(t); setTabs(tabs); activeTabId=t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); clearApiResponseState(); loadRequest(t.req); renderReqTabs(); });
 
   // save active tab when key fields change
   ['apiReqName','apiUrl','apiMethod','apiBody','apiBodyType','apiAuthType','apiTimeout'].forEach(id => {
