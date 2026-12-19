@@ -521,65 +521,131 @@
               <div>
                 <p class="eyebrow">Network</p>
                 <h1>API Client</h1>
-                <p class="muted">Build and send HTTP requests (Postman-style). Responses depend on the target's CORS policy.</p>
+                <p class="muted">Build, send, and save HTTP requests. Runs in-browser; requests are subject to target CORS policy.</p>
               </div>
             </div>
           </div>
-          <div class="tool-card">
-            <div class="tool-actions">
-              <select id="apiMethod" class="field mono" style="width:120px">
-                <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
-              </select>
-              <input id="apiUrl" class="field mono" style="flex:1;min-width:220px" placeholder="https://api.example.com/v1/resource">
-              <button class="btn primary" id="apiSend">Send</button>
-              <button class="btn ghost-btn danger-hover" id="apiClear">Clear</button>
-            </div>
-            <div class="api-tabs">
-              <button class="api-tab active" data-api-tab="params">Params</button>
-              <button class="api-tab" data-api-tab="headers">Headers</button>
-              <button class="api-tab" data-api-tab="body">Body</button>
-              <button class="api-tab" data-api-tab="auth">Auth</button>
-            </div>
-            <div class="api-panel" id="apiPanel-params">
-              <div class="pane-label"><span>Query Params</span><button class="link-btn" id="apiAddParam">+ Add row</button></div>
-              <div id="apiParams" class="kv-editor"></div>
-            </div>
-            <div class="api-panel" id="apiPanel-headers" hidden>
-              <div class="pane-label"><span>Headers</span><button class="link-btn" id="apiAddHeader">+ Add row</button></div>
-              <div id="apiHeaders" class="kv-editor"></div>
-            </div>
-            <div class="api-panel" id="apiPanel-body" hidden>
-              <div class="pane-label"><span>Body</span>
-                <select id="apiBodyType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
-                  <option value="none">None</option><option value="json" selected>JSON</option><option value="text">Raw text</option><option value="form">Form URL-encoded</option>
-                </select>
+
+          <div class="api-layout">
+            <div class="api-side">
+              <div class="api-side-head">
+                <div class="api-side-tabs">
+                  <button class="api-side-tab active" data-side-tab="history">History</button>
+                  <button class="api-side-tab" data-side-tab="collections">Collections</button>
+                  <button class="api-side-tab" data-side-tab="env">Env</button>
+                </div>
+                <button class="btn ghost-btn icon-btn" id="apiSideToggle" title="Hide panel">⟨</button>
               </div>
-              <textarea id="apiBody" class="editor small" spellcheck="false" placeholder='{"name":"value"}'></textarea>
-            </div>
-            <div class="api-panel" id="apiPanel-auth" hidden>
-              <div class="pane-label"><span>Authorization</span>
-                <select id="apiAuthType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
-                  <option value="none">None</option><option value="bearer">Bearer token</option><option value="basic">Basic auth</option>
-                </select>
+              <div id="apiSide-history" class="api-side-panel">
+                <div class="side-actions"><span class="muted small">Recent requests</span><button class="link-btn" id="apiHistoryClear">Clear</button></div>
+                <div id="apiHistoryList" class="side-list"></div>
               </div>
-              <div id="apiAuthFields" class="auth-fields"></div>
+              <div id="apiSide-collections" class="api-side-panel" hidden>
+                <div class="side-actions">
+                  <button class="link-btn" id="apiNewCollection">+ Collection</button>
+                  <button class="link-btn" id="apiExportData">Export</button>
+                  <label class="link-btn" style="cursor:pointer">Import<input type="file" id="apiImportFile" accept="application/json" hidden></label>
+                </div>
+                <div id="apiCollectionsList" class="side-list"></div>
+              </div>
+              <div id="apiSide-env" class="api-side-panel" hidden>
+                <div class="side-actions">
+                  <select id="apiEnvSelect" class="field" style="flex:1;min-width:0"></select>
+                  <button class="link-btn" id="apiEnvAdd">+ Env</button>
+                </div>
+                <div class="pane-label" style="margin-top:10px"><span>Variables</span><button class="link-btn" id="apiEnvAddVar">+ Add</button></div>
+                <div id="apiEnvVars" class="kv-editor"></div>
+                <div class="side-actions" style="margin-top:10px">
+                  <button class="btn ghost-btn" id="apiEnvSave">Save env</button>
+                  <button class="btn ghost-btn danger-hover" id="apiEnvDelete">Delete env</button>
+                </div>
+                <p class="muted small" style="margin-top:10px">Use variables as <code>{{variable}}</code> in URL, headers, body, and auth.</p>
+              </div>
             </div>
 
-            <div class="response-head">
-              <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta">No request sent</span></div>
-              <div class="actions-spacer"></div>
-              <button class="btn ghost-btn" id="apiCopyRes">Copy body</button>
-            </div>
-            <div class="api-response-meta" id="apiResMeta"></div>
-            <div class="api-tabs" style="margin-top:10px;">
-              <button class="api-tab active" data-res-tab="body">Body</button>
-              <button class="api-tab" data-res-tab="headers">Headers</button>
-            </div>
-            <div id="apiResBodyWrap">
-              <pre id="apiResBody" class="editor out-pre" aria-live="polite">Send a request to see the response.</pre>
-            </div>
-            <div id="apiResHeadersWrap" hidden>
-              <pre id="apiResHeaders" class="editor out-pre" aria-live="polite"></pre>
+            <div class="tool-card api-main">
+              <div class="api-request-bar">
+                <input id="apiReqName" class="field api-req-name" placeholder="Request name (optional)">
+                <select id="apiEnvActive" class="field" style="width:auto;max-width:180px" title="Active environment"></select>
+                <button class="btn ghost-btn" id="apiSaveReq">Save</button>
+              </div>
+              <div class="tool-actions">
+                <select id="apiMethod" class="field mono" style="width:120px">
+                  <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+                </select>
+                <input id="apiUrl" class="field mono" style="flex:1;min-width:220px" placeholder="https://api.example.com/v1/{{resource}}">
+                <button class="btn primary" id="apiSend">Send</button>
+                <button class="btn ghost-btn" id="apiCodeBtn">Code</button>
+                <button class="btn ghost-btn danger-hover" id="apiClear">Clear</button>
+              </div>
+
+              <div class="api-tabs">
+                <button class="api-tab active" data-api-tab="params">Params <span class="tab-count" id="count-params"></span></button>
+                <button class="api-tab" data-api-tab="headers">Headers <span class="tab-count" id="count-headers"></span></button>
+                <button class="api-tab" data-api-tab="body">Body</button>
+                <button class="api-tab" data-api-tab="auth">Auth</button>
+                <button class="api-tab" data-api-tab="settings">Settings</button>
+              </div>
+              <div class="api-panel" id="apiPanel-params">
+                <div class="pane-label"><span>Query Params</span><button class="link-btn" id="apiAddParam">+ Add row</button></div>
+                <div id="apiParams" class="kv-editor"></div>
+              </div>
+              <div class="api-panel" id="apiPanel-headers" hidden>
+                <div class="pane-label"><span>Headers</span><button class="link-btn" id="apiAddHeader">+ Add row</button></div>
+                <div id="apiHeaders" class="kv-editor"></div>
+              </div>
+              <div class="api-panel" id="apiPanel-body" hidden>
+                <div class="pane-label"><span>Body</span>
+                  <select id="apiBodyType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
+                    <option value="none">None</option>
+                    <option value="json" selected>JSON</option>
+                    <option value="text">Raw text</option>
+                    <option value="form">x-www-form-urlencoded</option>
+                    <option value="formdata">Form data</option>
+                  </select>
+                </div>
+                <textarea id="apiBody" class="editor small" spellcheck="false" placeholder='{"name":"value"}'></textarea>
+                <div id="apiFormDataWrap" hidden>
+                  <div class="pane-label"><span>Form fields</span><button class="link-btn" id="apiAddFormData">+ Add row</button></div>
+                  <div id="apiFormData" class="kv-editor"></div>
+                </div>
+              </div>
+              <div class="api-panel" id="apiPanel-auth" hidden>
+                <div class="pane-label"><span>Authorization</span>
+                  <select id="apiAuthType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
+                    <option value="none">None</option>
+                    <option value="bearer">Bearer token</option>
+                    <option value="basic">Basic auth</option>
+                    <option value="apikey">API key</option>
+                  </select>
+                </div>
+                <div id="apiAuthFields" class="auth-fields"></div>
+              </div>
+              <div class="api-panel" id="apiPanel-settings" hidden>
+                <div class="settings-grid">
+                  <label class="check"><span>Timeout (ms)</span><input id="apiTimeout" class="field" type="number" min="0" value="30000" style="width:120px"></label>
+                  <label class="check"><input type="checkbox" id="apiFollowRedirects" checked disabled> Follow redirects (browser-controlled)</label>
+                  <p class="muted small" style="margin:0">Browser fetch enforces CORS and some forbidden headers. Use a CORS-enabled API or local proxy for restricted endpoints.</p>
+                </div>
+              </div>
+
+              <div class="response-head">
+                <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta">No request sent</span></div>
+                <div class="actions-spacer"></div>
+                <button class="btn ghost-btn" id="apiCopyRes">Copy body</button>
+                <button class="btn ghost-btn" id="apiDownloadRes">Download</button>
+              </div>
+              <div class="api-response-meta" id="apiResMeta"></div>
+              <div class="api-tabs" style="margin-top:10px;">
+                <button class="api-tab active" data-res-tab="body">Body</button>
+                <button class="api-tab" data-res-tab="headers">Headers</button>
+              </div>
+              <div id="apiResBodyWrap">
+                <pre id="apiResBody" class="editor out-pre" aria-live="polite">Send a request to see the response.</pre>
+              </div>
+              <div id="apiResHeadersWrap" hidden>
+                <pre id="apiResHeaders" class="editor out-pre" aria-live="polite"></pre>
+              </div>
             </div>
           </div>
         </section>

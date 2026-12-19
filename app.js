@@ -771,55 +771,289 @@
       $('apiResHeadersWrap').hidden = name !== 'headers';
     });
   });
+  $$('.api-side-tab[data-side-tab]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      $$('.api-side-tab[data-side-tab]').forEach(t => t.classList.toggle('active', t === tab));
+      const name = tab.dataset.sideTab;
+      ['history','collections','env'].forEach(n => { const el = $('apiSide-' + n); if (el) el.hidden = n !== name; });
+    });
+  });
 
+  function escapeAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function makeKvRow(key='', value='', enabled=true) {
     const row = document.createElement('div');
     row.className = 'kv-row-editor';
     row.innerHTML = `<input type="checkbox" ${enabled ? 'checked' : ''} title="Enable"><input class="field mono" placeholder="Key" value="${escapeAttr(key)}"><input class="field mono" placeholder="Value" value="${escapeAttr(value)}"><button class="btn ghost-btn icon-del" title="Remove">✕</button>`;
-    row.querySelector('.icon-del').addEventListener('click', () => row.remove());
+    row.querySelector('.icon-del').addEventListener('click', () => { row.remove(); updateCounts(); });
+    row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', updateCounts));
     return row;
   }
-  function escapeAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function readKvRows(container) {
     return $$('.kv-row-editor', container).map(r => {
       const ins = r.querySelectorAll('input');
       return { enabled: ins[0].checked, key: ins[1].value.trim(), value: ins[2].value };
     }).filter(r => r.enabled && r.key);
   }
-  function ensureRows(container, min=1) { if (!container.children.length) for (let i=0;i<min;i++) container.appendChild(makeKvRow()); }
+  function setKvRows(container, rows, defaults=[]) {
+    container.innerHTML = '';
+    const list = (rows && rows.length ? rows : defaults);
+    list.forEach(r => container.appendChild(makeKvRow(r.key || '', r.value || '', r.enabled !== false)));
+    if (!container.children.length) container.appendChild(makeKvRow());
+    updateCounts();
+  }
+  function getKvState(container) {
+    return $$('.kv-row-editor', container).map(r => {
+      const ins = r.querySelectorAll('input');
+      return { enabled: ins[0].checked, key: ins[1].value, value: ins[2].value };
+    });
+  }
+  function updateCounts() {
+    const pc = readKvRows($('apiParams')).length;
+    const hc = readKvRows($('apiHeaders')).length;
+    const p = $('count-params'); if (p) p.textContent = pc ? `(${pc})` : '';
+    const h = $('count-headers'); if (h) h.textContent = hc ? `(${hc})` : '';
+  }
+
   const apiParams = $('apiParams');
   const apiHeaders = $('apiHeaders');
-  if (apiParams) { apiParams.appendChild(makeKvRow('', '')); }
-  if (apiHeaders) { apiHeaders.appendChild(makeKvRow('Accept', 'application/json', true)); }
-  on('apiAddParam', () => apiParams.appendChild(makeKvRow()));
-  on('apiAddHeader', () => apiHeaders.appendChild(makeKvRow()));
+  const apiFormData = $('apiFormData');
+  setKvRows(apiParams, [], [{key:'',value:'',enabled:true}]);
+  setKvRows(apiHeaders, [], [{key:'Accept',value:'application/json',enabled:true}]);
+  setKvRows(apiFormData, [], [{key:'',value:'',enabled:true}]);
+  on('apiAddParam', () => { apiParams.appendChild(makeKvRow()); updateCounts(); });
+  on('apiAddHeader', () => { apiHeaders.appendChild(makeKvRow()); updateCounts(); });
+  on('apiAddFormData', () => apiFormData.appendChild(makeKvRow()));
 
+  // auth
   const authFields = $('apiAuthFields');
   function renderAuth() {
     const t = $('apiAuthType').value;
     authFields.innerHTML = '';
-    if (t === 'bearer') {
-      authFields.innerHTML = `<input id="apiToken" class="field mono" placeholder="Bearer token">`;
-    } else if (t === 'basic') {
-      authFields.innerHTML = `<input id="apiUser" class="field mono" placeholder="Username"><input id="apiPass" class="field mono" placeholder="Password" type="password">`;
-    }
+    if (t === 'bearer') authFields.innerHTML = `<input id="apiToken" class="field mono" placeholder="Bearer token">`;
+    else if (t === 'basic') authFields.innerHTML = `<input id="apiUser" class="field mono" placeholder="Username"><input id="apiPass" class="field mono" placeholder="Password" type="password">`;
+    else if (t === 'apikey') authFields.innerHTML = `<input id="apiKeyName" class="field mono" placeholder="Header name (e.g. X-API-Key)"><input id="apiKeyValue" class="field mono" placeholder="Value">`;
   }
   if ($('apiAuthType')) { $('apiAuthType').addEventListener('change', renderAuth); renderAuth(); }
+
+  // body type
   if ($('apiBodyType')) {
     $('apiBodyType').addEventListener('change', () => {
       const t = $('apiBodyType').value;
-      $('apiBody').style.display = t === 'none' ? 'none' : '';
+      $('apiBody').style.display = (t === 'none' || t === 'formdata') ? 'none' : '';
+      $('apiFormDataWrap').hidden = t !== 'formdata';
     });
   }
 
+  // environments
+  const ENV_KEY = 'devstudio.api.envs';
+  const HISTORY_KEY = 'devstudio.api.history';
+  const COL_KEY = 'devstudio.api.collections';
+  function loadJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || ''); } catch { return fallback; } }
+  function saveJson(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+  function getEnvs() { return loadJson(ENV_KEY, [{id:'default', name:'Default', vars:[]}]); }
+  function setEnvs(v) { saveJson(ENV_KEY, v); }
+  function activeEnvId() { return localStorage.getItem('devstudio.api.activeEnv') || (getEnvs()[0] || {}).id || 'default'; }
+  function setActiveEnv(id) { localStorage.setItem('devstudio.api.activeEnv', id); renderEnvSelects(); }
+
+  function renderEnvSelects() {
+    const envs = getEnvs();
+    const active = activeEnvId();
+    ['apiEnvSelect','apiEnvActive'].forEach(id => {
+      const sel = $(id); if (!sel) return;
+      sel.innerHTML = '';
+      envs.forEach(e => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.name; o.selected = e.id === active; sel.appendChild(o); });
+      if (id === 'apiEnvActive') {
+        const o = document.createElement('option'); o.value = ''; o.textContent = 'No environment'; o.selected = !active;
+        // keep simple: first is default
+      }
+    });
+    loadEnvEditor();
+  }
+  function loadEnvEditor() {
+    const envs = getEnvs();
+    const sel = $('apiEnvSelect');
+    const env = envs.find(e => e.id === sel?.value) || envs[0];
+    if (!env) return;
+    setKvRows($('apiEnvVars'), (env.vars || []).map(v => ({key:v.key, value:v.value, enabled:v.enabled!==false})), []);
+  }
+  if ($('apiEnvSelect')) $('apiEnvSelect').addEventListener('change', loadEnvEditor);
+  if ($('apiEnvActive')) $('apiEnvActive').addEventListener('change', e => setActiveEnv(e.target.value));
+  on('apiEnvAdd', () => {
+    const name = prompt('Environment name'); if (!name) return;
+    const envs = getEnvs(); const env = {id: 'env_' + Date.now(), name: name.trim(), vars: []};
+    envs.push(env); setEnvs(envs); setActiveEnv(env.id); renderEnvSelects(); $('apiEnvSelect').value = env.id; loadEnvEditor();
+  });
+  on('apiEnvAddVar', () => $('apiEnvVars').appendChild(makeKvRow()));
+  on('apiEnvSave', () => {
+    const envs = getEnvs(); const id = $('apiEnvSelect').value; const env = envs.find(e => e.id === id); if (!env) return;
+    env.vars = getKvState($('apiEnvVars')).map(v => ({key:v.key.trim(), value:v.value, enabled:v.enabled})).filter(v => v.key);
+    setEnvs(envs); toast('Environment saved'); renderEnvSelects();
+  });
+  on('apiEnvDelete', () => {
+    let envs = getEnvs(); if (envs.length <= 1) { toast('Cannot delete last environment', 'error'); return; }
+    const id = $('apiEnvSelect').value;
+    envs = envs.filter(e => e.id !== id); setEnvs(envs); setActiveEnv(envs[0].id); renderEnvSelects();
+  });
+
+  function resolveVars(str) {
+    if (typeof str !== 'string') return str;
+    const envs = getEnvs();
+    const env = envs.find(e => e.id === activeEnvId()) || envs[0];
+    const map = {};
+    (env?.vars || []).forEach(v => { if (v.enabled !== false && v.key) map[v.key] = v.value; });
+    return str.replace(/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g, (_, k) => Object.prototype.hasOwnProperty.call(map, k) ? map[k] : '');
+  }
+
   function buildUrl() {
-    const raw = get('apiUrl').trim();
+    const raw = resolveVars(get('apiUrl').trim());
     if (!raw) throw new Error('Enter a URL');
     const u = new URL(raw.match(/^https?:\/\//) ? raw : 'https://' + raw);
-    for (const p of readKvRows(apiParams)) u.searchParams.append(p.key, p.value);
+    for (const p of readKvRows(apiParams)) u.searchParams.append(resolveVars(p.key), resolveVars(p.value));
     return u.toString();
   }
 
+  function collectRequest() {
+    return {
+      name: get('apiReqName').trim(),
+      method: $('apiMethod').value,
+      url: get('apiUrl'),
+      params: getKvState(apiParams),
+      headers: getKvState(apiHeaders),
+      bodyType: $('apiBodyType').value,
+      body: get('apiBody'),
+      formData: getKvState(apiFormData),
+      authType: $('apiAuthType').value,
+      auth: {
+        token: $('apiToken')?.value || '',
+        user: $('apiUser')?.value || '',
+        pass: $('apiPass')?.value || '',
+        keyName: $('apiKeyName')?.value || '',
+        keyValue: $('apiKeyValue')?.value || '',
+      },
+      timeout: parseInt(get('apiTimeout') || '30000', 10) || 30000,
+    };
+  }
+
+  function loadRequest(r) {
+    if (!r) return;
+    set('apiReqName', r.name || '');
+    $('apiMethod').value = r.method || 'GET';
+    set('apiUrl', r.url || '');
+    setKvRows(apiParams, r.params || [], [{key:'',value:'',enabled:true}]);
+    setKvRows(apiHeaders, r.headers || [], [{key:'Accept',value:'application/json',enabled:true}]);
+    $('apiBodyType').value = r.bodyType || 'json';
+    $('apiBodyType').dispatchEvent(new Event('change'));
+    set('apiBody', r.body || '');
+    setKvRows(apiFormData, r.formData || [], [{key:'',value:'',enabled:true}]);
+    $('apiAuthType').value = r.authType || 'none';
+    renderAuth();
+    if (r.auth) {
+      if ($('apiToken')) $('apiToken').value = r.auth.token || '';
+      if ($('apiUser')) $('apiUser').value = r.auth.user || '';
+      if ($('apiPass')) $('apiPass').value = r.auth.pass || '';
+      if ($('apiKeyName')) $('apiKeyName').value = r.auth.keyName || '';
+      if ($('apiKeyValue')) $('apiKeyValue').value = r.auth.keyValue || '';
+    }
+    if (r.timeout) set('apiTimeout', String(r.timeout));
+    updateCounts();
+  }
+
+  // history
+  function getHistory() { return loadJson(HISTORY_KEY, []); }
+  function addHistory(entry) {
+    const list = getHistory();
+    list.unshift(entry);
+    saveJson(HISTORY_KEY, list.slice(0, 50));
+    renderHistory();
+  }
+  function renderHistory() {
+    const list = getHistory();
+    const root = $('apiHistoryList');
+    root.innerHTML = '';
+    if (!list.length) { root.innerHTML = '<div class="muted small">No requests yet.</div>'; return; }
+    list.forEach((h, idx) => {
+      const el = document.createElement('div');
+      el.className = 'side-item';
+      el.innerHTML = `<span class="method ${h.method.toLowerCase()}">${escapeAttr(h.method)}</span><div style="min-width:0;flex:1"><div class="url">${escapeAttr(h.url || '(no url)')}</div><div class="sub">${escapeAttr(h.status || '')} ${h.when ? new Date(h.when).toLocaleString() : ''}</div></div><button class="side-del" title="Remove">✕</button>`;
+      el.addEventListener('click', (e) => { if (e.target.closest('.side-del')) return; loadRequest(h.request); });
+      el.querySelector('.side-del').addEventListener('click', (e) => { e.stopPropagation(); const l = getHistory(); l.splice(idx,1); saveJson(HISTORY_KEY,l); renderHistory(); });
+      root.appendChild(el);
+    });
+  }
+  on('apiHistoryClear', () => { saveJson(HISTORY_KEY, []); renderHistory(); });
+
+  // collections
+  function getCollections() { return loadJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]); }
+  function setCollections(v) { saveJson(COL_KEY, v); }
+  function renderCollections() {
+    const cols = getCollections();
+    const root = $('apiCollectionsList');
+    root.innerHTML = '';
+    cols.forEach((col) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'collection-group';
+      const head = document.createElement('div');
+      head.className = 'collection-head';
+      head.innerHTML = `<span style="flex:1">${escapeAttr(col.name)}</span><span class="muted small">${(col.items||[]).length}</span><button class="side-del" data-act="delcol" title="Delete collection">✕</button>`;
+      const items = document.createElement('div');
+      items.className = 'collection-items';
+      (col.items || []).forEach((item, idx) => {
+        const el = document.createElement('div');
+        el.className = 'side-item';
+        el.innerHTML = `<span class="method ${String(item.method||'GET').toLowerCase()}">${escapeAttr(item.method||'GET')}</span><div style="min-width:0;flex:1"><div class="url">${escapeAttr(item.name || item.url || 'Untitled')}</div></div><button class="side-del" title="Remove">✕</button>`;
+        el.addEventListener('click', (e) => { if (e.target.closest('.side-del')) return; loadRequest(item); });
+        el.querySelector('.side-del').addEventListener('click', (e) => { e.stopPropagation(); col.items.splice(idx,1); setCollections(cols); renderCollections(); });
+        items.appendChild(el);
+      });
+      head.addEventListener('click', (e) => {
+        if (e.target.closest('[data-act="delcol"]')) {
+          e.stopPropagation();
+          if (!confirm(`Delete collection "${col.name}"?`)) return;
+          setCollections(getCollections().filter(c => c.id !== col.id));
+          renderCollections();
+          return;
+        }
+        items.hidden = !items.hidden;
+      });
+      wrap.append(head, items);
+      root.appendChild(wrap);
+    });
+  }
+  on('apiNewCollection', () => {
+    const name = prompt('Collection name'); if (!name) return;
+    const cols = getCollections(); cols.push({id:'col_'+Date.now(), name:name.trim(), items:[]}); setCollections(cols); renderCollections();
+  });
+  on('apiSaveReq', () => {
+    const req = collectRequest();
+    if (!req.name) req.name = req.url || 'Untitled request';
+    const cols = getCollections();
+    let target = cols[0];
+    if (cols.length > 1) {
+      const names = cols.map((c,i) => `${i+1}. ${c.name}`).join('\n');
+      const pick = prompt(`Save to which collection?\n${names}\n\nEnter number:`, '1');
+      const idx = Math.max(1, Math.min(cols.length, parseInt(pick||'1',10)||1)) - 1;
+      target = cols[idx];
+    }
+    target.items.push(req); setCollections(cols); renderCollections(); toast('Request saved');
+  });
+  on('apiExportData', () => {
+    const data = { collections: getCollections(), environments: getEnvs(), history: getHistory(), exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'dev-studio-api.json'; a.click(); URL.revokeObjectURL(a.href);
+  });
+  $('apiImportFile')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (Array.isArray(data.collections)) setCollections(data.collections);
+      if (Array.isArray(data.environments)) setEnvs(data.environments);
+      if (Array.isArray(data.history)) saveJson(HISTORY_KEY, data.history.slice(0,50));
+      renderCollections(); renderHistory(); renderEnvSelects(); toast('Imported');
+    } catch (err) { toast('Import failed: ' + errMsg(err), 'error'); }
+    e.target.value = '';
+  });
+
+  // send
   on('apiSend', async () => {
     const outBody = $('apiResBody');
     const outHeaders = $('apiResHeaders');
@@ -829,29 +1063,47 @@
     outBody.textContent = 'Loading...';
     outHeaders.textContent = '';
     statusMeta.textContent = 'Sending...';
+    const reqSnapshot = collectRequest();
     try {
       const url = buildUrl();
       const method = $('apiMethod').value;
       const headers = {};
-      for (const h of readKvRows(apiHeaders)) headers[h.key] = h.value;
+      for (const h of readKvRows(apiHeaders)) headers[resolveVars(h.key)] = resolveVars(h.value);
+
       const authType = $('apiAuthType').value;
       if (authType === 'bearer') {
-        const tok = $('apiToken')?.value?.trim();
+        const tok = resolveVars($('apiToken')?.value?.trim() || '');
         if (tok) headers['Authorization'] = 'Bearer ' + tok;
       } else if (authType === 'basic') {
-        const user = $('apiUser')?.value || '';
-        const pass = $('apiPass')?.value || '';
-        headers['Authorization'] = 'Basic ' + btoa(user + ':' + pass);
+        headers['Authorization'] = 'Basic ' + btoa(resolveVars($('apiUser')?.value || '') + ':' + resolveVars($('apiPass')?.value || ''));
+      } else if (authType === 'apikey') {
+        const n = resolveVars($('apiKeyName')?.value?.trim() || ''); const v = resolveVars($('apiKeyValue')?.value || '');
+        if (n) headers[n] = v;
       }
+
       const bodyType = $('apiBodyType').value;
       let body;
       if (!['GET','HEAD'].includes(method) && bodyType !== 'none') {
-        body = get('apiBody');
-        if (bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-        if (bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        if (bodyType === 'formdata') {
+          const fd = new URLSearchParams();
+          for (const p of readKvRows(apiFormData)) fd.append(resolveVars(p.key), resolveVars(p.value));
+          body = fd.toString();
+          if (!headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        } else {
+          body = resolveVars(get('apiBody'));
+          if (bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+          if (bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        }
       }
+
+      const timeout = Math.max(0, parseInt(get('apiTimeout') || '30000', 10) || 30000);
+      const controller = new AbortController();
+      const timer = timeout > 0 ? setTimeout(() => controller.abort(), timeout) : null;
       const started = performance.now();
-      const res = await fetch(url, { method, headers, body, mode: 'cors' });
+      let res;
+      try {
+        res = await fetch(url, { method, headers, body, mode: 'cors', signal: controller.signal });
+      } finally { if (timer) clearTimeout(timer); }
       const ms = Math.round(performance.now() - started);
       const text = await res.text();
       let pretty = text;
@@ -859,30 +1111,82 @@
       outBody.textContent = pretty || '(empty response)';
       const hLines = [];
       res.headers.forEach((v, k) => hLines.push(`${k}: ${v}`));
-      outHeaders.textContent = hLines.join('\n') || '(no readable headers)';
+      outHeaders.textContent = hLines.join('\n') || '(no readable headers; browser may hide some)';
       const size = new Blob([text]).size;
       const ok = res.ok;
       statusMeta.textContent = `${res.status} ${res.statusText}`;
-      const pills = [
+      meta.innerHTML = [
         `<span class="res-pill ${ok ? 'ok' : 'err'}">${res.status} ${escapeAttr(res.statusText || '')}</span>`,
         `<span class="res-pill">${ms} ms</span>`,
-        `<span class="res-pill">${size} B</span>`,
-      ];
-      meta.innerHTML = pills.join('');
+        `<span class="res-pill">${fmtBytes(size)}</span>`,
+        `<span class="res-pill">${escapeAttr(res.type)}</span>`,
+      ].join('');
+      addHistory({ method, url, status: `${res.status} ${res.statusText}`, when: Date.now(), request: reqSnapshot });
       if (!ok) setStatus(`HTTP ${res.status}`, 'error'); else setStatus(`HTTP ${res.status} (${ms} ms)`, 'ok');
     } catch (e) {
-      outBody.textContent = String(e && e.message ? e.message : e);
+      const msg = e && e.name === 'AbortError' ? 'Request timed out' : (e && e.message ? e.message : String(e));
+      outBody.textContent = msg;
       statusMeta.textContent = 'Request failed';
-      meta.innerHTML = `<span class="res-pill err">Network / CORS error</span>`;
-      setStatus(errMsg(e), 'error');
+      meta.innerHTML = `<span class="res-pill err">${escapeAttr(e?.name === 'AbortError' ? 'Timeout' : 'Network / CORS error')}</span>`;
+      addHistory({ method: reqSnapshot.method, url: reqSnapshot.url, status: 'Error', when: Date.now(), request: reqSnapshot });
+      setStatus(msg, 'error');
     }
   });
+
   on('apiCopyRes', () => copyText($('apiResBody').textContent));
-  on('apiClear', () => {
-    set('apiUrl', ''); set('apiBody', ''); $('apiResBody').textContent = 'Send a request to see the response.';
-    $('apiResHeaders').textContent = ''; $('apiResMeta').innerHTML = ''; $('apiStatusMeta').textContent = 'No request sent';
-    apiParams.innerHTML = ''; apiParams.appendChild(makeKvRow()); 
+  on('apiDownloadRes', () => {
+    const text = $('apiResBody').textContent || '';
+    const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'response.txt'; a.click(); URL.revokeObjectURL(a.href);
   });
+  on('apiClear', () => {
+    set('apiUrl', ''); set('apiBody', ''); set('apiReqName','');
+    $('apiResBody').textContent = 'Send a request to see the response.';
+    $('apiResHeaders').textContent = ''; $('apiResMeta').innerHTML = ''; $('apiStatusMeta').textContent = 'No request sent';
+    setKvRows(apiParams, [], [{key:'',value:'',enabled:true}]);
+  });
+
+  on('apiCodeBtn', () => {
+    try {
+      const req = collectRequest();
+      const url = buildUrl();
+      const method = req.method;
+      const headers = {};
+      for (const h of readKvRows(apiHeaders)) headers[resolveVars(h.key)] = resolveVars(h.value);
+      const authType = $('apiAuthType').value;
+      if (authType === 'bearer') { const tok = resolveVars($('apiToken')?.value?.trim()||''); if (tok) headers['Authorization'] = 'Bearer ' + tok; }
+      else if (authType === 'basic') headers['Authorization'] = 'Basic ' + btoa(resolveVars($('apiUser')?.value||'') + ':' + resolveVars($('apiPass')?.value||''));
+      else if (authType === 'apikey') { const n = resolveVars($('apiKeyName')?.value?.trim()||''); if (n) headers[n] = resolveVars($('apiKeyValue')?.value||''); }
+      let body = '';
+      if (!['GET','HEAD'].includes(method) && req.bodyType !== 'none') {
+        if (req.bodyType === 'formdata') {
+          const fd = new URLSearchParams(); for (const p of readKvRows(apiFormData)) fd.append(resolveVars(p.key), resolveVars(p.value)); body = fd.toString();
+          if (!headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        } else {
+          body = resolveVars(get('apiBody'));
+          if (req.bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+          if (req.bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        }
+      }
+      const lines = [`curl -X ${method} '${url.replace(/'/g, "'\\''")}'`];
+      Object.entries(headers).forEach(([k,v]) => lines.push(`  -H '${String(k).replace(/'/g, "'\\''")}: ${String(v).replace(/'/g, "'\\''")}'`));
+      if (body) lines.push(`  --data-raw '${body.replace(/'/g, "'\\''")}'`);
+      $('apiResBodyWrap').hidden = false; $('apiResHeadersWrap').hidden = true;
+      $$('.api-tab[data-res-tab]').forEach(t => t.classList.toggle('active', t.dataset.resTab === 'body'));
+      $('apiResBody').textContent = lines.join(' \\\n');
+      $('apiStatusMeta').textContent = 'Generated cURL';
+      setStatus('cURL generated', 'ok');
+    } catch (e) { toast(errMsg(e), 'error'); }
+  });
+
+  on('apiSideToggle', () => {
+    const layout = document.querySelector('.api-layout');
+    layout?.classList.toggle('side-collapsed');
+  });
+
+  renderEnvSelects();
+  renderHistory();
+  renderCollections();
 
   // ---------- init ----------
   const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'base64';
