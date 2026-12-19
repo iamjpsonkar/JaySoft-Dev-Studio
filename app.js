@@ -964,8 +964,93 @@
     const env = envs.find(e => e.id === activeEnvId()) || envs[0];
     const map = {};
     (env?.vars || []).forEach(v => { if (v.enabled !== false && v.key) map[v.key] = v.value; });
-    return str.replace(/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g, (_, k) => Object.prototype.hasOwnProperty.call(map, k) ? map[k] : '');
+    return str.replace(/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g, (_, k) => Object.prototype.hasOwnProperty.call(map, k) ? map[k] : `{{${k}}}`);
   }
+
+  // --- tests ---
+  function readTestRows() {
+    const rows = [];
+    $('apiTests')?.querySelectorAll('.test-row').forEach(row => {
+      const type = row.querySelector('[data-role="type"]')?.value || 'status';
+      const op = row.querySelector('[data-role="op"]')?.value || 'equals';
+      const value = row.querySelector('[data-role="value"]')?.value ?? '';
+      rows.push({ type, op, value });
+    });
+    return rows;
+  }
+  function setTestRows(rows) {
+    const root = $('apiTests'); if (!root) return;
+    root.innerHTML = '';
+    const list = (rows && rows.length) ? rows : [{type:'status', op:'equals', value:'200'}];
+    list.forEach(r => root.appendChild(makeTestRow(r)));
+  }
+  function makeTestRow(r = {}) {
+    const row = document.createElement('div');
+    row.className = 'test-row';
+    row.innerHTML = `
+      <select class="field" data-role="type">
+        <option value="status">Status</option>
+        <option value="time">Response time (ms)</option>
+        <option value="bodyContains">Body contains</option>
+        <option value="jsonHas">JSON has key</option>
+        <option value="headerContains">Header contains</option>
+      </select>
+      <select class="field" data-role="op">
+        <option value="equals">equals</option>
+        <option value="lt">less than</option>
+        <option value="contains">contains</option>
+        <option value="exists">exists</option>
+      </select>
+      <input class="field mono" data-role="value" placeholder="Expected value">
+      <button class="btn ghost-btn icon-del" title="Remove">✕</button>`;
+    row.querySelector('[data-role="type"]').value = r.type || 'status';
+    row.querySelector('[data-role="op"]').value = r.op || 'equals';
+    row.querySelector('[data-role="value"]').value = r.value ?? '';
+    row.querySelector('.icon-del').addEventListener('click', () => { row.remove(); if (!$('apiTests').children.length) setTestRows([]); });
+    
+    return row;
+  }
+  function runApiTests() {
+    const tests = readTestRows();
+    const res = [];
+    let pass = 0;
+    const body = apiLastBody || '';
+    const headers = apiLastHeaders || '';
+    let json = null;
+    try { json = JSON.parse(body); } catch {}
+    for (const t of tests) {
+      let ok = false; let msg = '';
+      const val = String(t.value ?? '');
+      if (t.type === 'status') {
+        const n = Number(val);
+        ok = t.op === 'lt' ? apiLastStatus < n : apiLastStatus === n;
+        msg = `Status ${apiLastStatus} ${t.op === 'lt' ? '<' : '=='} ${val}`;
+      } else if (t.type === 'time') {
+        const n = Number(val);
+        ok = t.op === 'lt' ? apiLastTimeMs < n : apiLastTimeMs === n;
+        msg = `Time ${apiLastTimeMs}ms ${t.op === 'lt' ? '<' : '=='} ${val}ms`;
+      } else if (t.type === 'bodyContains') {
+        ok = body.toLowerCase().includes(val.toLowerCase());
+        msg = `Body contains "${val}"`;
+      } else if (t.type === 'headerContains') {
+        ok = headers.toLowerCase().includes(val.toLowerCase());
+        msg = `Headers contain "${val}"`;
+      } else if (t.type === 'jsonHas') {
+        const parts = val.split('.').filter(Boolean);
+        let cur = json; ok = parts.length > 0;
+        for (const p of parts) { if (cur && typeof cur === 'object' && p in cur) cur = cur[p]; else { ok = false; break; } }
+        msg = `JSON has "${val}"`;
+      }
+      if (ok) pass++;
+      res.push({ ok, msg });
+    }
+    const root = $('apiTestsResults');
+    if (root) root.innerHTML = res.map(r => `<div class="${r.ok ? 'test-pass' : 'test-fail'}">${r.ok ? 'PASS' : 'FAIL'} — ${escapeAttr(r.msg)}</div>`).join('') || '<div class="muted small">No tests.</div>';
+    const meta = $('apiTestsMeta');
+    if (meta) meta.textContent = tests.length ? `${pass}/${tests.length} passed` : 'No tests';
+  }
+  on('apiAddTest', () => $('apiTests')?.appendChild(makeTestRow({type:'status',op:'equals',value:'200'})));
+  on('apiRunTests', runApiTests);
 
   function buildUrl() {
     const raw = resolveVars(get('apiUrl').trim());
@@ -994,6 +1079,7 @@
         keyValue: $('apiKeyValue')?.value || '',
       },
       timeout: parseInt(get('apiTimeout') || '30000', 10) || 30000,
+      tests: readTestRows(),
     };
   }
 
@@ -1018,6 +1104,7 @@
       if ($('apiKeyValue')) $('apiKeyValue').value = r.auth.keyValue || '';
     }
     if (r.timeout) set('apiTimeout', String(r.timeout));
+    setTestRows(r.tests || []);
     updateCounts();
   }
 
@@ -1209,42 +1296,59 @@
     setKvRows(apiParams, [], [{key:'',value:'',enabled:true}]);
   });
 
+  function buildCurrentRequestResolved() {
+    const req = collectRequest();
+    let url = '';
+    try { url = buildUrl(); } catch { url = req.url || 'https://api.example.com'; }
+    const method = req.method;
+    const headers = {};
+    for (const h of readKvRows(apiHeaders)) headers[resolveVars(h.key)] = resolveVars(h.value);
+    const authType = $('apiAuthType').value;
+    if (authType === 'bearer') { const tok = resolveVars($('apiToken')?.value?.trim()||''); if (tok) headers['Authorization'] = 'Bearer ' + tok; }
+    else if (authType === 'basic') headers['Authorization'] = 'Basic ' + btoa(resolveVars($('apiUser')?.value||'') + ':' + resolveVars($('apiPass')?.value||''));
+    else if (authType === 'apikey') { const n = resolveVars($('apiKeyName')?.value?.trim()||''); if (n) headers[n] = resolveVars($('apiKeyValue')?.value||''); }
+    let body = '';
+    if (!['GET','HEAD'].includes(method) && req.bodyType !== 'none') {
+      if (req.bodyType === 'formdata') {
+        const fd = new URLSearchParams(); for (const p of readKvRows(apiFormData)) fd.append(resolveVars(p.key), resolveVars(p.value)); body = fd.toString();
+        if (!headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      } else {
+        body = resolveVars(get('apiBody'));
+        if (req.bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+        if (req.bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      }
+    }
+    return { method, url, headers, body };
+  }
+
+  function generateCode(lang) {
+    const { method, url, headers, body } = buildCurrentRequestResolved();
+    const escS = (v) => String(v).replace(/\\/g, '\\\\').replace(/'/g, "'\\''");
+    if (lang === 'fetch') {
+      const opt = { method, headers };
+      if (body) opt.body = body;
+      return `const res = await fetch('${escS(url)}', ${JSON.stringify(opt, null, 2)});\nconst data = await res.text();\nconsole.log(res.status, data);`;
+    }
+    if (lang === 'python') {
+      const hdr = JSON.stringify(headers, null, 2);
+      const bodyArg = body ? `,\n    data=${JSON.stringify(body)}` : '';
+      return `import requests\n\nres = requests.request(\n    ${JSON.stringify(method)},\n    ${JSON.stringify(url)},\n    headers=${hdr}${bodyArg},\n    timeout=30,\n)\nprint(res.status_code)\nprint(res.text)`;
+    }
+    const lines = [`curl -X ${method} '${escS(url)}'`];
+    Object.entries(headers).forEach(([k,v]) => lines.push(`  -H '${escS(k)}: ${escS(v)}'`));
+    if (body) lines.push(`  --data '${escS(body)}'`);
+    return lines.join(' \\\n');
+  }
+
   on('apiCodeBtn', () => {
     try {
-      const req = collectRequest();
-      const url = buildUrl();
-      const method = req.method;
-      const headers = {};
-      for (const h of readKvRows(apiHeaders)) headers[resolveVars(h.key)] = resolveVars(h.value);
-      const authType = $('apiAuthType').value;
-      if (authType === 'bearer') { const tok = resolveVars($('apiToken')?.value?.trim()||''); if (tok) headers['Authorization'] = 'Bearer ' + tok; }
-      else if (authType === 'basic') headers['Authorization'] = 'Basic ' + btoa(resolveVars($('apiUser')?.value||'') + ':' + resolveVars($('apiPass')?.value||''));
-      else if (authType === 'apikey') { const n = resolveVars($('apiKeyName')?.value?.trim()||''); if (n) headers[n] = resolveVars($('apiKeyValue')?.value||''); }
-      let body = '';
-      if (!['GET','HEAD'].includes(method) && req.bodyType !== 'none') {
-        if (req.bodyType === 'formdata') {
-          const fd = new URLSearchParams(); for (const p of readKvRows(apiFormData)) fd.append(resolveVars(p.key), resolveVars(p.value)); body = fd.toString();
-          if (!headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-        } else {
-          body = resolveVars(get('apiBody'));
-          if (req.bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-          if (req.bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-        }
-      }
-      const lines = [`curl -X ${method} '${url.replace(/'/g, "'\\''")}'`];
-      Object.entries(headers).forEach(([k,v]) => lines.push(`  -H '${String(k).replace(/'/g, "'\\''")}: ${String(v).replace(/'/g, "'\\''")}'`));
-      if (body) lines.push(`  --data-raw '${body.replace(/'/g, "'\\''")}'`);
-      $('apiResBodyWrap').hidden = false; $('apiResHeadersWrap').hidden = true;
-      $$('.api-tab[data-res-tab]').forEach(t => t.classList.toggle('active', t.dataset.resTab === 'body'));
-      $('apiResBody').textContent = lines.join(' \\\n');
-      $('apiStatusMeta').textContent = 'Generated cURL';
-      setStatus('cURL generated', 'ok');
-    } catch (e) { toast(errMsg(e), 'error'); }
-  });
-
-  on('apiSideToggle', () => {
-    const layout = document.querySelector('.api-layout');
-    layout?.classList.toggle('side-collapsed');
+      const lang = $('apiCodeLang')?.value || 'curl';
+      const code = generateCode(lang);
+      $('apiResBody').textContent = code;
+      $('apiResMeta').innerHTML = `<span class="res-pill">${escapeAttr(lang)} snippet</span>`;
+      $('apiStatusMeta').textContent = 'Code snippet';
+      setStatus('Code snippet generated');
+    } catch (e) { setStatus('Code gen failed: ' + errMsg(e), 'error'); }
   });
 
   // request tabs

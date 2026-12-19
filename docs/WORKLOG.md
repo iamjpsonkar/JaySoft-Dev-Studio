@@ -37,3 +37,18 @@ Newest first. Record what was done, verification, and the current/next state.
 - Add a `LICENSE` (MIT) file.
 - Consider next roadmap items (YAML↔JSON, text diff, number/base converter, cron helper).
 - Add automated smoke test script (Playwright) under a `tests/` or `scripts/` folder.
+
+## 2026-12-19 — compact workbench UI + API client enhancements
+
+### Done
+- Reworked `studio.css` into a compact, full-screen developer workbench: narrower sidebar, tighter 4/8px spacing grid, stable 34px controls, connected workspace tabs, restrained hover/press motion, reduced-motion support, tabular numerals, and responsive density.
+- Wired previously placeholder API UI: code language selector (cURL / JS fetch / Python), response line filter, and simple tests tab (status/time/body/header/JSON assertions) with pass/fail results.
+- Fixed clipboard fallback so a “Copied” toast only appears when the copy command succeeds (commit `08a3a20`).
+- Local smoke test via Playwright/headless Chromium at `http://127.0.0.1:4186/`: workspace tabs opened (`JSON Format`, `API Client`), API tab/controls visible, added test row, generated fetch snippet, no page errors.
+
+### Current status
+- UI/docs/workspace changes are pending commit; live GitHub Pages still needs push.
+
+### Next
+- Commit and push the compact UI + API enhancements.
+- Consider adding persisted layout density toggle and automated regression smoke tests.

@@ -40,3 +40,10 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - No shareable-permalink state.
 - Hash supports SHA family only (no MD5/HMAC yet).
 - Regex uses JavaScript engine semantics (not PCRE).
+
+## UI / Workspace
+- [x] Open tools as persistent, closable workspace tabs (localStorage)
+- [x] Customizable workbench: hide/resize sidebar, reorder/collapse nav groups, hide/resize split panes
+- [x] Compact, full-screen layout with dense controls, subtle transitions, and connected tab surfaces
+- [x] API client with request tabs, history, collections, environments, import/export, code snippets (cURL/fetch/Python), response filtering, and simple response tests
+
