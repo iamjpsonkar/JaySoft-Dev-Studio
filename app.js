@@ -81,15 +81,62 @@
     }
   });
 
+  const wsTabs = $('workspaceTabs');
+  const OPEN_KEY = 'devstudio.openTabs';
+  function toolLabel(name) {
+    const b = navItems.find(x => x.dataset.tool === name);
+    return b ? (b.querySelector('.nav-label')?.textContent.trim() || b.textContent.trim()) : name;
+  }
+  function getOpenTabs() {
+    try { const v = JSON.parse(localStorage.getItem(OPEN_KEY) || '[]'); return Array.isArray(v) ? v.filter(x => navItems.some(b => b.dataset.tool === x)) : []; }
+    catch { return []; }
+  }
+  function setOpenTabs(v) { localStorage.setItem(OPEN_KEY, JSON.stringify(v)); }
+  function ensureOpenTab(name) {
+    const open = getOpenTabs();
+    if (!open.includes(name)) { open.push(name); setOpenTabs(open); }
+  }
+  function renderWorkspaceTabs(active) {
+    if (!wsTabs) return;
+    const open = getOpenTabs();
+    wsTabs.innerHTML = '';
+    open.forEach(name => {
+      const tab = document.createElement('button');
+      tab.className = 'ws-tab' + (name === active ? ' active' : '');
+      tab.dataset.tool = name;
+      tab.title = toolLabel(name);
+      tab.innerHTML = `<span class="label">${escapeAttr(toolLabel(name))}</span><span class="close" title="Close tab">×</span>`;
+      tab.addEventListener('click', (e) => {
+        if (e.target.closest('.close')) {
+          e.stopPropagation();
+          closeWorkspaceTab(name);
+          return;
+        }
+        showTool(name);
+      });
+      wsTabs.appendChild(tab);
+    });
+  }
+  function closeWorkspaceTab(name) {
+    let open = getOpenTabs().filter(x => x !== name);
+    const active = localStorage.getItem('devstudio.tool') || 'base64';
+    if (!open.length) open = [active !== name ? active : 'base64'];
+    setOpenTabs(open);
+    if (active === name) showTool(open[open.length - 1]);
+    else renderWorkspaceTabs(active);
+  }
+
   function showTool(name) {
+    if (!navItems.some(b => b.dataset.tool === name)) name = 'base64';
+    ensureOpenTab(name);
     tools.forEach((t) => { t.hidden = t.id !== `tool-${name}`; });
     navItems.forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
-    const active = navItems.find((b) => b.dataset.tool === name);
-    const label = active ? active.querySelector('.nav-label')?.textContent.trim() || active.textContent.trim() : name;
+    const label = toolLabel(name);
     if (topbarHeading) topbarHeading.textContent = label;
     localStorage.setItem('devstudio.tool', name);
     const hash = `#${name}`;
     if (location.hash !== hash) history.replaceState(null, '', hash);
+    renderWorkspaceTabs(name);
     setMenu(false);
     const main = $('main');
     if (main) main.scrollTop = 0;
@@ -1263,7 +1310,10 @@
   // ---------- init ----------
   const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'base64';
   const exists = navItems.some(b => b.dataset.tool === initial);
-  showTool(exists ? initial : 'base64');
+  const startTool = exists ? initial : 'base64';
+  const open = getOpenTabs();
+  if (!open.length) setOpenTabs([startTool]);
+  showTool(startTool);
 
   // prefill epoch with now for convenience
   const now = new Date();

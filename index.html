@@ -90,6 +90,7 @@
       </header>
 
       <main class="main" id="main">
+        <div class="workspace-tabs" id="workspaceTabs" aria-label="Open tools"></div>
         <section class="tool" id="tool-base64">
           <div class="tool-head">
             <div class="tool-title-wrap">
@@ -580,6 +581,11 @@
                 </select>
                 <input id="apiUrl" class="field mono" style="flex:1;min-width:220px" placeholder="https://api.example.com/v1/{{resource}}">
                 <button class="btn primary" id="apiSend">Send</button>
+                <select id="apiCodeLang" class="field" style="width:auto" title="Code snippet">
+                  <option value="curl">cURL</option>
+                  <option value="fetch">JS fetch</option>
+                  <option value="python">Python</option>
+                </select>
                 <button class="btn ghost-btn" id="apiCodeBtn">Code</button>
                 <button class="btn ghost-btn danger-hover" id="apiClear">Clear</button>
               </div>
@@ -589,6 +595,7 @@
                 <button class="api-tab" data-api-tab="headers">Headers <span class="tab-count" id="count-headers"></span></button>
                 <button class="api-tab" data-api-tab="body">Body</button>
                 <button class="api-tab" data-api-tab="auth">Auth</button>
+                <button class="api-tab" data-api-tab="tests">Tests</button>
                 <button class="api-tab" data-api-tab="settings">Settings</button>
               </div>
               <div class="api-panel" id="apiPanel-params">
@@ -626,6 +633,15 @@
                 </div>
                 <div id="apiAuthFields" class="auth-fields"></div>
               </div>
+              <div class="api-panel" id="apiPanel-tests" hidden>
+                <div class="pane-label"><span>Simple Tests</span><button class="link-btn" id="apiAddTest">+ Add test</button></div>
+                <div id="apiTests" class="tests-list"></div>
+                <div class="tool-actions" style="margin-top:12px">
+                  <button class="btn" id="apiRunTests">Run tests</button>
+                  <span class="meta" id="apiTestsMeta"></span>
+                </div>
+                <div id="apiTestsResults" class="tests-results"></div>
+              </div>
               <div class="api-panel" id="apiPanel-settings" hidden>
                 <div class="settings-grid">
                   <label class="check"><span>Timeout (ms)</span><input id="apiTimeout" class="field" type="number" min="0" value="30000" style="width:120px"></label>
@@ -646,6 +662,7 @@
                 <button class="api-tab" data-res-tab="headers">Headers</button>
               </div>
               <div id="apiResBodyWrap">
+                <div class="pane-label"><span>Body</span><input id="apiResFilter" class="field" style="max-width:260px" placeholder="Filter response..."></div>
                 <pre id="apiResBody" class="editor out-pre" aria-live="polite">Send a request to see the response.</pre>
               </div>
               <div id="apiResHeadersWrap" hidden>
