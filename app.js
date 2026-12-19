@@ -85,7 +85,7 @@
     tools.forEach((t) => { t.hidden = t.id !== `tool-${name}`; });
     navItems.forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
     const active = navItems.find((b) => b.dataset.tool === name);
-    const label = active ? active.textContent.trim() : name;
+    const label = active ? active.querySelector('.nav-label')?.textContent.trim() || active.textContent.trim() : name;
     if (topbarHeading) topbarHeading.textContent = label;
     localStorage.setItem('devstudio.tool', name);
     const hash = `#${name}`;
@@ -107,6 +107,116 @@
       g.style.display = any ? '' : 'none';
     });
   });
+
+  // ---------- sidebar hide / resize ----------
+  const sidebarBtn = $('btnSidebar');
+  const sidebarResizer = $('sidebarResizer');
+  const SIDEBAR_KEY = 'devstudio.sidebar';
+  function applySidebarState(state) {
+    const collapsed = !!state.collapsed;
+    document.body.classList.toggle('sidebar-collapsed', collapsed);
+    if (sidebarBtn) sidebarBtn.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
+    if (sidebar && state.width && !collapsed) sidebar.style.width = Math.max(200, Math.min(520, state.width)) + 'px';
+  }
+  function readSidebarState() {
+    try { return JSON.parse(localStorage.getItem(SIDEBAR_KEY) || '{}'); } catch { return {}; }
+  }
+  function writeSidebarState(patch) {
+    const s = { ...readSidebarState(), ...patch };
+    localStorage.setItem(SIDEBAR_KEY, JSON.stringify(s));
+    applySidebarState(s);
+  }
+  applySidebarState(readSidebarState());
+  if (sidebarBtn) sidebarBtn.addEventListener('click', () => writeSidebarState({ collapsed: !readSidebarState().collapsed }));
+  if (sidebarResizer && sidebar) {
+    let startX = 0, startW = 0, dragging = false;
+    const onMove = (e) => {
+      if (!dragging) return;
+      const w = Math.max(200, Math.min(520, startW + (e.clientX - startX)));
+      sidebar.style.width = w + 'px';
+    };
+    const onUp = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      document.body.classList.remove('resizing');
+      sidebarResizer.classList.remove('dragging');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      const w = Math.max(200, Math.min(520, startW + (e.clientX - startX)));
+      writeSidebarState({ width: w, collapsed: false });
+    };
+    sidebarResizer.addEventListener('pointerdown', (e) => {
+      if (document.body.classList.contains('sidebar-collapsed')) writeSidebarState({ collapsed: false });
+      dragging = true; startX = e.clientX; startW = sidebar.getBoundingClientRect().width;
+      document.body.classList.add('resizing');
+      sidebarResizer.classList.add('dragging');
+      sidebarResizer.setPointerCapture(e.pointerId);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+    sidebarResizer.addEventListener('dblclick', () => writeSidebarState({ width: 280, collapsed: false }));
+  }
+
+  // ---------- nav group collapse + drag reorder ----------
+  const GROUP_KEY = 'devstudio.navGroups';
+  const ORDER_KEY = 'devstudio.navOrder';
+  function readJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || ''); } catch { return fallback; } }
+  function groupName(g) { return g.querySelector('.nav-group-title')?.textContent.replace(/[▾▸]/g,'').trim() || ''; }
+  const groupState = readJSON(GROUP_KEY, {}) || {};
+  $$('.nav-group').forEach((g) => {
+    const title = g.querySelector('.nav-group-title');
+    if (!title) return;
+    const name = groupName(g);
+    const chev = document.createElement('span');
+    chev.className = 'chev';
+    chev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" width="14" height="14"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    title.appendChild(chev);
+    if (groupState[name]) g.classList.add('collapsed');
+    title.addEventListener('click', () => {
+      g.classList.toggle('collapsed');
+      const st = readJSON(GROUP_KEY, {}) || {};
+      st[name] = g.classList.contains('collapsed');
+      localStorage.setItem(GROUP_KEY, JSON.stringify(st));
+    });
+  });
+
+  // drag reorder nav items
+  const navOrder = readJSON(ORDER_KEY, null);
+  if (Array.isArray(navOrder)) {
+    $$('.nav-group').forEach((g) => {
+      const items = $$('.nav-item[data-tool]', g);
+      const map = new Map(items.map(i => [i.dataset.tool, i]));
+      navOrder.forEach(id => { if (map.has(id)) g.appendChild(map.get(id)); });
+    });
+  }
+  let dragItem = null;
+  navItems.forEach((item) => {
+    item.draggable = true;
+    const handle = document.createElement('span');
+    handle.className = 'drag-handle';
+    handle.textContent = '⋮⋮';
+    item.appendChild(handle);
+    item.addEventListener('dragstart', (e) => { dragItem = item; item.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.dataset.tool); });
+    item.addEventListener('dragend', () => { item.classList.remove('dragging'); $$('.nav-group').forEach(g => g.classList.remove('drag-over')); dragItem = null; saveNavOrder(); });
+    item.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (!dragItem || dragItem === item) return;
+      const group = item.closest('.nav-group');
+      if (!group || dragItem.closest('.nav-group') !== group) return;
+      const rect = item.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      group.insertBefore(dragItem, after ? item.nextSibling : item);
+    });
+  });
+  $$('.nav-group').forEach((g) => {
+    g.addEventListener('dragover', (e) => { if (dragItem && dragItem.closest('.nav-group') === g) { e.preventDefault(); g.classList.add('drag-over'); } });
+    g.addEventListener('dragleave', () => g.classList.remove('drag-over'));
+    g.addEventListener('drop', (e) => { e.preventDefault(); g.classList.remove('drag-over'); saveNavOrder(); });
+  });
+  function saveNavOrder() {
+    const order = $$('.nav-item[data-tool]').map(i => i.dataset.tool);
+    localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+  }
 
   // ---------- helpers ----------
   const get = (id) => $(id).value;
@@ -570,6 +680,209 @@
   });
   on('loremCopy', () => copyText(get('loremOut')));
   on('loremClear', () => set('loremOut', ''));
+
+
+
+  // ---------- pane splitters (drag to resize input/output) ----------
+  function initSplitters() {
+    $$('.panes2').forEach((container, idx) => {
+      const panes = Array.from(container.children).filter(c => c.classList.contains('pane'));
+      if (panes.length !== 2 || container.querySelector('.pane-resizer')) return;
+      container.classList.add('resizable');
+      const resizer = document.createElement('div');
+      resizer.className = 'pane-resizer';
+      resizer.title = 'Drag to resize panes';
+      container.insertBefore(resizer, panes[1]);
+
+      const key = 'devstudio.split.' + (container.closest('.tool')?.id || idx);
+      const saved = localStorage.getItem(key);
+      if (saved) container.style.setProperty('--split', saved);
+
+      let dragging = false, startX = 0, startW = 0;
+      const onMove = (e) => {
+        if (!dragging) return;
+        const total = container.getBoundingClientRect().width - 10;
+        const w = Math.max(220, Math.min(total - 220, startW + (e.clientX - startX)));
+        const pct = (w / total) * 100;
+        container.style.setProperty('--split', pct + '%');
+      };
+      const onUp = () => {
+        if (!dragging) return;
+        dragging = false;
+        document.body.classList.remove('resizing');
+        resizer.classList.remove('dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        const val = container.style.getPropertyValue('--split');
+        if (val) localStorage.setItem(key, val);
+      };
+      resizer.addEventListener('pointerdown', (e) => {
+        if (window.matchMedia('(max-width: 1120px)').matches) return;
+        dragging = true; startX = e.clientX;
+        startW = panes[0].getBoundingClientRect().width;
+        document.body.classList.add('resizing');
+        resizer.classList.add('dragging');
+        resizer.setPointerCapture(e.pointerId);
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+      resizer.addEventListener('dblclick', () => { container.style.removeProperty('--split'); localStorage.removeItem(key); });
+
+      // hide/show pane content toggles
+      panes.forEach((pane, i) => {
+        const label = pane.querySelector('.pane-label');
+        if (!label || label.querySelector('.pane-toggle')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'pane-tools';
+        const hint = label.querySelector('.pane-hint');
+        if (hint) wrap.appendChild(hint);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pane-toggle';
+        btn.textContent = 'Hide';
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          pane.classList.toggle('collapsed-pane');
+          btn.textContent = pane.classList.contains('collapsed-pane') ? 'Show' : 'Hide';
+        });
+        wrap.appendChild(btn);
+        label.appendChild(wrap);
+      });
+    });
+  }
+  initSplitters();
+
+  // ---------- API Client ----------
+  function setupTabs(containerSel, panelPrefix, attr) {
+    $$(containerSel).forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const name = tab.dataset[attr];
+        $$(containerSel).forEach(t => t.classList.toggle('active', t === tab));
+        $$( `[id^="${panelPrefix}"]`).forEach(p => { p.hidden = p.id !== `${panelPrefix}${name}`; });
+      });
+    });
+  }
+  setupTabs('.api-tab[data-api-tab]', 'apiPanel-', 'apiTab');
+  $$('.api-tab[data-res-tab]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const name = tab.dataset.resTab;
+      $$('.api-tab[data-res-tab]').forEach(t => t.classList.toggle('active', t === tab));
+      $('apiResBodyWrap').hidden = name !== 'body';
+      $('apiResHeadersWrap').hidden = name !== 'headers';
+    });
+  });
+
+  function makeKvRow(key='', value='', enabled=true) {
+    const row = document.createElement('div');
+    row.className = 'kv-row-editor';
+    row.innerHTML = `<input type="checkbox" ${enabled ? 'checked' : ''} title="Enable"><input class="field mono" placeholder="Key" value="${escapeAttr(key)}"><input class="field mono" placeholder="Value" value="${escapeAttr(value)}"><button class="btn ghost-btn icon-del" title="Remove">✕</button>`;
+    row.querySelector('.icon-del').addEventListener('click', () => row.remove());
+    return row;
+  }
+  function escapeAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function readKvRows(container) {
+    return $$('.kv-row-editor', container).map(r => {
+      const ins = r.querySelectorAll('input');
+      return { enabled: ins[0].checked, key: ins[1].value.trim(), value: ins[2].value };
+    }).filter(r => r.enabled && r.key);
+  }
+  function ensureRows(container, min=1) { if (!container.children.length) for (let i=0;i<min;i++) container.appendChild(makeKvRow()); }
+  const apiParams = $('apiParams');
+  const apiHeaders = $('apiHeaders');
+  if (apiParams) { apiParams.appendChild(makeKvRow('', '')); }
+  if (apiHeaders) { apiHeaders.appendChild(makeKvRow('Accept', 'application/json', true)); }
+  on('apiAddParam', () => apiParams.appendChild(makeKvRow()));
+  on('apiAddHeader', () => apiHeaders.appendChild(makeKvRow()));
+
+  const authFields = $('apiAuthFields');
+  function renderAuth() {
+    const t = $('apiAuthType').value;
+    authFields.innerHTML = '';
+    if (t === 'bearer') {
+      authFields.innerHTML = `<input id="apiToken" class="field mono" placeholder="Bearer token">`;
+    } else if (t === 'basic') {
+      authFields.innerHTML = `<input id="apiUser" class="field mono" placeholder="Username"><input id="apiPass" class="field mono" placeholder="Password" type="password">`;
+    }
+  }
+  if ($('apiAuthType')) { $('apiAuthType').addEventListener('change', renderAuth); renderAuth(); }
+  if ($('apiBodyType')) {
+    $('apiBodyType').addEventListener('change', () => {
+      const t = $('apiBodyType').value;
+      $('apiBody').style.display = t === 'none' ? 'none' : '';
+    });
+  }
+
+  function buildUrl() {
+    const raw = get('apiUrl').trim();
+    if (!raw) throw new Error('Enter a URL');
+    const u = new URL(raw.match(/^https?:\/\//) ? raw : 'https://' + raw);
+    for (const p of readKvRows(apiParams)) u.searchParams.append(p.key, p.value);
+    return u.toString();
+  }
+
+  on('apiSend', async () => {
+    const outBody = $('apiResBody');
+    const outHeaders = $('apiResHeaders');
+    const meta = $('apiResMeta');
+    const statusMeta = $('apiStatusMeta');
+    meta.innerHTML = '';
+    outBody.textContent = 'Loading...';
+    outHeaders.textContent = '';
+    statusMeta.textContent = 'Sending...';
+    try {
+      const url = buildUrl();
+      const method = $('apiMethod').value;
+      const headers = {};
+      for (const h of readKvRows(apiHeaders)) headers[h.key] = h.value;
+      const authType = $('apiAuthType').value;
+      if (authType === 'bearer') {
+        const tok = $('apiToken')?.value?.trim();
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
+      } else if (authType === 'basic') {
+        const user = $('apiUser')?.value || '';
+        const pass = $('apiPass')?.value || '';
+        headers['Authorization'] = 'Basic ' + btoa(user + ':' + pass);
+      }
+      const bodyType = $('apiBodyType').value;
+      let body;
+      if (!['GET','HEAD'].includes(method) && bodyType !== 'none') {
+        body = get('apiBody');
+        if (bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+        if (bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      }
+      const started = performance.now();
+      const res = await fetch(url, { method, headers, body, mode: 'cors' });
+      const ms = Math.round(performance.now() - started);
+      const text = await res.text();
+      let pretty = text;
+      try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+      outBody.textContent = pretty || '(empty response)';
+      const hLines = [];
+      res.headers.forEach((v, k) => hLines.push(`${k}: ${v}`));
+      outHeaders.textContent = hLines.join('\n') || '(no readable headers)';
+      const size = new Blob([text]).size;
+      const ok = res.ok;
+      statusMeta.textContent = `${res.status} ${res.statusText}`;
+      const pills = [
+        `<span class="res-pill ${ok ? 'ok' : 'err'}">${res.status} ${escapeAttr(res.statusText || '')}</span>`,
+        `<span class="res-pill">${ms} ms</span>`,
+        `<span class="res-pill">${size} B</span>`,
+      ];
+      meta.innerHTML = pills.join('');
+      if (!ok) setStatus(`HTTP ${res.status}`, 'error'); else setStatus(`HTTP ${res.status} (${ms} ms)`, 'ok');
+    } catch (e) {
+      outBody.textContent = String(e && e.message ? e.message : e);
+      statusMeta.textContent = 'Request failed';
+      meta.innerHTML = `<span class="res-pill err">Network / CORS error</span>`;
+      setStatus(errMsg(e), 'error');
+    }
+  });
+  on('apiCopyRes', () => copyText($('apiResBody').textContent));
+  on('apiClear', () => {
+    set('apiUrl', ''); set('apiBody', ''); $('apiResBody').textContent = 'Send a request to see the response.';
+    $('apiResHeaders').textContent = ''; $('apiResMeta').innerHTML = ''; $('apiStatusMeta').textContent = 'No request sent';
+    apiParams.innerHTML = ''; apiParams.appendChild(makeKvRow()); 
+  });
 
   // ---------- init ----------
   const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'base64';

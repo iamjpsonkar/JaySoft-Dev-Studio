@@ -47,6 +47,10 @@
           <button class="nav-item" data-tool="hash"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M9 4 7 20M17 4l-2 16M5 9h15M4 15h15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Hash (SHA)</span></button>
         </div>
         <div class="nav-group">
+          <div class="nav-group-title">Network</div>
+          <button class="nav-item" data-tool="api"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2 7 4-14 2 7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">API Client</span></button>
+        </div>
+        <div class="nav-group">
           <div class="nav-group-title">Text / Time</div>
           <button class="nav-item" data-tool="regex"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6h4M8 6v8M14 10l4 4M18 10l-4 4M16 18h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="nav-label">Regex Tester</span></button>
           <button class="nav-item" data-tool="epoch"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Epoch / Time</span></button>
@@ -59,11 +63,15 @@
         <div class="local-badge"><span class="dot"></span><span>Local-only. No data leaves your browser.</span></div>
       </div>
     </aside>
+    <div class="sidebar-resizer" id="sidebarResizer" title="Drag to resize sidebar" aria-hidden="true"></div>
 
     <div class="workspace">
       <header class="topbar">
         <button class="btn icon-btn mobile-nav" id="btnMenu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button class="btn icon-btn" id="btnSidebar" aria-label="Toggle sidebar" aria-pressed="true" title="Toggle sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M9 4v16" stroke="currentColor" stroke-width="1.7"/></svg>
         </button>
         <div class="topbar-title">
           <span class="eyebrow">Developer Utilities</span>
@@ -502,6 +510,76 @@
             <div class="pane">
               <div class="pane-label"><span>Output</span><span class="pane-hint">Generated text</span></div>
               <textarea id="loremOut" class="editor" spellcheck="false" placeholder="Generated text will appear here…"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="tool" id="tool-api" hidden>
+          <div class="tool-head">
+            <div class="tool-title-wrap">
+              <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2 7 4-14 2 7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              <div>
+                <p class="eyebrow">Network</p>
+                <h1>API Client</h1>
+                <p class="muted">Build and send HTTP requests (Postman-style). Responses depend on the target's CORS policy.</p>
+              </div>
+            </div>
+          </div>
+          <div class="tool-card">
+            <div class="tool-actions">
+              <select id="apiMethod" class="field mono" style="width:120px">
+                <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+              </select>
+              <input id="apiUrl" class="field mono" style="flex:1;min-width:220px" placeholder="https://api.example.com/v1/resource">
+              <button class="btn primary" id="apiSend">Send</button>
+              <button class="btn ghost-btn danger-hover" id="apiClear">Clear</button>
+            </div>
+            <div class="api-tabs">
+              <button class="api-tab active" data-api-tab="params">Params</button>
+              <button class="api-tab" data-api-tab="headers">Headers</button>
+              <button class="api-tab" data-api-tab="body">Body</button>
+              <button class="api-tab" data-api-tab="auth">Auth</button>
+            </div>
+            <div class="api-panel" id="apiPanel-params">
+              <div class="pane-label"><span>Query Params</span><button class="link-btn" id="apiAddParam">+ Add row</button></div>
+              <div id="apiParams" class="kv-editor"></div>
+            </div>
+            <div class="api-panel" id="apiPanel-headers" hidden>
+              <div class="pane-label"><span>Headers</span><button class="link-btn" id="apiAddHeader">+ Add row</button></div>
+              <div id="apiHeaders" class="kv-editor"></div>
+            </div>
+            <div class="api-panel" id="apiPanel-body" hidden>
+              <div class="pane-label"><span>Body</span>
+                <select id="apiBodyType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
+                  <option value="none">None</option><option value="json" selected>JSON</option><option value="text">Raw text</option><option value="form">Form URL-encoded</option>
+                </select>
+              </div>
+              <textarea id="apiBody" class="editor small" spellcheck="false" placeholder='{"name":"value"}'></textarea>
+            </div>
+            <div class="api-panel" id="apiPanel-auth" hidden>
+              <div class="pane-label"><span>Authorization</span>
+                <select id="apiAuthType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
+                  <option value="none">None</option><option value="bearer">Bearer token</option><option value="basic">Basic auth</option>
+                </select>
+              </div>
+              <div id="apiAuthFields" class="auth-fields"></div>
+            </div>
+
+            <div class="response-head">
+              <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta">No request sent</span></div>
+              <div class="actions-spacer"></div>
+              <button class="btn ghost-btn" id="apiCopyRes">Copy body</button>
+            </div>
+            <div class="api-response-meta" id="apiResMeta"></div>
+            <div class="api-tabs" style="margin-top:10px;">
+              <button class="api-tab active" data-res-tab="body">Body</button>
+              <button class="api-tab" data-res-tab="headers">Headers</button>
+            </div>
+            <div id="apiResBodyWrap">
+              <pre id="apiResBody" class="editor out-pre" aria-live="polite">Send a request to see the response.</pre>
+            </div>
+            <div id="apiResHeadersWrap" hidden>
+              <pre id="apiResHeaders" class="editor out-pre" aria-live="polite"></pre>
             </div>
           </div>
         </section>
