@@ -45,14 +45,30 @@
 
   async function copyText(text) {
     if (!text) { toast('Nothing to copy', 'error'); return; }
-    try { await navigator.clipboard.writeText(text); toast('Copied to clipboard'); }
-    catch {
+    if (navigator.clipboard && window.isSecureContext) {
       try {
-        const ta = document.createElement('textarea');
-        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        await navigator.clipboard.writeText(text);
         toast('Copied to clipboard');
-      } catch { toast('Copy failed', 'error'); }
+        return;
+      } catch {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (!ok) throw new Error('copy command failed');
+      toast('Copied to clipboard');
+    } catch {
+      toast('Copy failed', 'error');
     }
   }
 
