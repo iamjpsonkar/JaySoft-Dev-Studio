@@ -842,7 +842,41 @@
     });
   });
 
+  const SIDE_COLLAPSED_KEY = 'devstudio.apiSideCollapsed';
+  function setApiSideCollapsed(collapsed) {
+    const layout = document.querySelector('.api-layout');
+    const btn = $('apiSideToggle');
+    if (layout) layout.classList.toggle('side-collapsed', !!collapsed);
+    if (btn) {
+      btn.textContent = collapsed ? '⟩' : '⟨';
+      btn.title = collapsed ? 'Show panel' : 'Hide panel';
+      btn.setAttribute('aria-label', collapsed ? 'Show API side panel' : 'Hide API side panel');
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    try { localStorage.setItem(SIDE_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch {}
+  }
+  if ($('apiSideToggle')) {
+    $('apiSideToggle').addEventListener('click', () => {
+      const collapsed = !document.querySelector('.api-layout')?.classList.contains('side-collapsed');
+      setApiSideCollapsed(collapsed);
+    });
+    setApiSideCollapsed(localStorage.getItem(SIDE_COLLAPSED_KEY) === '1');
+  }
+
   function escapeAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  let apiLastBody = '';
+  let apiLastHeaders = '';
+  let apiLastStatus = 0;
+  let apiLastTimeMs = 0;
+
+  function fmtBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
   function makeKvRow(key='', value='', enabled=true) {
     const row = document.createElement('div');
     row.className = 'kv-row-editor';
@@ -1011,6 +1045,13 @@
     return row;
   }
   function runApiTests() {
+    if (!apiLastStatus && !apiLastBody) {
+      const root = $('apiTestsResults');
+      if (root) root.innerHTML = '<div class="muted small">Send a request first, then run tests.</div>';
+      const meta = $('apiTestsMeta');
+      if (meta) meta.textContent = 'No response';
+      return;
+    }
     const tests = readTestRows();
     const res = [];
     let pass = 0;
@@ -1051,6 +1092,21 @@
   }
   on('apiAddTest', () => $('apiTests')?.appendChild(makeTestRow({type:'status',op:'equals',value:'200'})));
   on('apiRunTests', runApiTests);
+
+  function filterLines(text, query) {
+    if (!query) return text;
+    const lines = text.split('\n').filter(line => line.toLowerCase().includes(query));
+    return lines.length ? lines.join('\n') : '(no matching lines)';
+  }
+  function applyResponseFilter() {
+    const q = ($('apiResFilter')?.value || '').trim().toLowerCase();
+    const bodyOut = $('apiResBody');
+    const headersOut = $('apiResHeaders');
+    if (bodyOut) bodyOut.textContent = apiLastBody ? filterLines(apiLastBody, q) : 'Send a request to see the response.';
+    if (headersOut) headersOut.textContent = apiLastHeaders ? filterLines(apiLastHeaders, q) : '';
+  }
+  const resFilter = $('apiResFilter');
+  if (resFilter) resFilter.addEventListener('input', applyResponseFilter);
 
   function buildUrl() {
     const raw = resolveVars(get('apiUrl').trim());
@@ -1258,10 +1314,13 @@
       const text = await res.text();
       let pretty = text;
       try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
-      outBody.textContent = pretty || '(empty response)';
+      apiLastBody = pretty || '(empty response)';
+      apiLastStatus = res.status;
+      apiLastTimeMs = ms;
       const hLines = [];
       res.headers.forEach((v, k) => hLines.push(`${k}: ${v}`));
-      outHeaders.textContent = hLines.join('\n') || '(no readable headers; browser may hide some)';
+      apiLastHeaders = hLines.join('\n') || '(no readable headers; browser may hide some)';
+      applyResponseFilter();
       const size = new Blob([text]).size;
       const ok = res.ok;
       statusMeta.textContent = `${res.status} ${res.statusText}`;
@@ -1273,9 +1332,14 @@
       ].join('');
       addHistory({ method, url, status: `${res.status} ${res.statusText}`, when: Date.now(), request: reqSnapshot });
       if (!ok) setStatus(`HTTP ${res.status}`, 'error'); else setStatus(`HTTP ${res.status} (${ms} ms)`, 'ok');
+      runApiTests();
     } catch (e) {
       const msg = e && e.name === 'AbortError' ? 'Request timed out' : (e && e.message ? e.message : String(e));
-      outBody.textContent = msg;
+      apiLastBody = msg;
+      apiLastHeaders = '';
+      apiLastStatus = 0;
+      apiLastTimeMs = 0;
+      applyResponseFilter();
       statusMeta.textContent = 'Request failed';
       meta.innerHTML = `<span class="res-pill err">${escapeAttr(e?.name === 'AbortError' ? 'Timeout' : 'Network / CORS error')}</span>`;
       addHistory({ method: reqSnapshot.method, url: reqSnapshot.url, status: 'Error', when: Date.now(), request: reqSnapshot });
@@ -1291,8 +1355,13 @@
   });
   on('apiClear', () => {
     set('apiUrl', ''); set('apiBody', ''); set('apiReqName','');
-    $('apiResBody').textContent = 'Send a request to see the response.';
-    $('apiResHeaders').textContent = ''; $('apiResMeta').innerHTML = ''; $('apiStatusMeta').textContent = 'No request sent';
+    apiLastBody = ''; apiLastHeaders = ''; apiLastStatus = 0; apiLastTimeMs = 0;
+    applyResponseFilter();
+    $('apiResMeta').innerHTML = ''; $('apiStatusMeta').textContent = 'No request sent';
+    const testRoot = $('apiTestsResults');
+    if (testRoot) testRoot.innerHTML = '';
+    const testMeta = $('apiTestsMeta');
+    if (testMeta) testMeta.textContent = 'No tests run';
     setKvRows(apiParams, [], [{key:'',value:'',enabled:true}]);
   });
 
