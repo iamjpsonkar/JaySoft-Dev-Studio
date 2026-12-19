@@ -52,3 +52,17 @@ Newest first. Record what was done, verification, and the current/next state.
 ### Next
 - Commit and push the compact UI + API enhancements.
 - Consider adding persisted layout density toggle and automated regression smoke tests.
+
+## 2026-12-19 — Issue backlog and mandatory workflow
+
+### Done
+- Created 47 GitHub issues (`#1`–`#47`) covering API regressions, UI/accessibility, quality/platform work, and new local tools.
+- Added tracking labels: `ui-ux`, `api-client`, `dev-tool`, `testing`, `privacy-security`, `platform`.
+- Added `AGENTS.md` with the mandatory issue workflow: one issue per `DST-<issue-no>` branch cut from `main`, no issue commits/pushes to `main`/`master`, and commit subjects formatted as `ID: DST-<issue-no>; DONE: <percent>%; HOURSE: <hours>; <one-line summary>` followed by a proper paragraph.
+- Updated `docs/PROJECT_CONTEXT.md` to point to `AGENTS.md` and the new branch/commit rules.
+
+### Current status
+- Issue work has not started; no `DST-*` branch has been created yet.
+
+### Next
+- Start with issue `#1` on branch `DST-1` from current `main`.
