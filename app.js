@@ -1184,6 +1184,78 @@
     layout?.classList.toggle('side-collapsed');
   });
 
+  // request tabs
+  const TABS_KEY = 'devstudio.api.tabs';
+  function getTabs() { return loadJson(TABS_KEY, []); }
+  function setTabs(v) { saveJson(TABS_KEY, v); }
+  function newTabData(req) {
+    const r = req || collectRequest();
+    return { id: 'tab_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name: r.name || 'New Request', req: r };
+  }
+  let activeTabId = localStorage.getItem('devstudio.api.activeTab') || '';
+  function ensureTabs() {
+    let tabs = getTabs();
+    if (!tabs.length) { tabs = [newTabData()]; setTabs(tabs); activeTabId = tabs[0].id; }
+    if (!tabs.find(t => t.id === activeTabId)) activeTabId = tabs[0].id;
+    return tabs;
+  }
+  function renderReqTabs() {
+    const tabs = ensureTabs();
+    const root = $('apiReqTabs'); if (!root) return;
+    root.innerHTML = '';
+    tabs.forEach(t => {
+      const el = document.createElement('button');
+      el.className = 'req-tab' + (t.id === activeTabId ? ' active' : '');
+      el.innerHTML = `<span class="name">${escapeAttr(t.name || t.req?.method || 'Request')}</span><span class="close" title="Close">×</span>`;
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('.close')) {
+          e.stopPropagation();
+          let list = getTabs();
+          if (list.length <= 1) return;
+          list = list.filter(x => x.id !== t.id);
+          setTabs(list);
+          if (activeTabId === t.id) { activeTabId = list[0].id; loadRequest(list[0].req); }
+          localStorage.setItem('devstudio.api.activeTab', activeTabId);
+          renderReqTabs();
+          return;
+        }
+        saveActiveTab();
+        activeTabId = t.id;
+        localStorage.setItem('devstudio.api.activeTab', activeTabId);
+        loadRequest(t.req);
+        renderReqTabs();
+      });
+      root.appendChild(el);
+    });
+  }
+  function saveActiveTab() {
+    const tabs = getTabs();
+    const t = tabs.find(x => x.id === activeTabId);
+    if (!t) return;
+    t.req = collectRequest();
+    t.name = t.req.name || `${t.req.method} ${t.req.url || 'Request'}`.slice(0, 28);
+    setTabs(tabs);
+  }
+  function syncTabFromUI() { saveActiveTab(); renderReqTabs(); }
+  on('apiNewTab', () => { saveActiveTab(); const tabs = getTabs(); const t = newTabData({method:'GET',url:'',params:[{key:'',value:'',enabled:true}],headers:[{key:'Accept',value:'application/json',enabled:true}],bodyType:'json',body:'',formData:[],authType:'none',auth:{},timeout:30000,name:''}); tabs.push(t); setTabs(tabs); activeTabId = t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); loadRequest(t.req); renderReqTabs(); });
+  on('apiDupReq', () => { saveActiveTab(); const tabs = getTabs(); const cur = tabs.find(x=>x.id===activeTabId); const t = newTabData(JSON.parse(JSON.stringify(cur?.req || collectRequest()))); t.name = (t.req.name || 'Request') + ' copy'; tabs.push(t); setTabs(tabs); activeTabId=t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); loadRequest(t.req); renderReqTabs(); });
+
+  // save active tab when key fields change
+  ['apiReqName','apiUrl','apiMethod','apiBody','apiBodyType','apiAuthType','apiTimeout'].forEach(id => {
+    const el = $(id); if (!el) return;
+    el.addEventListener('change', syncTabFromUI);
+    el.addEventListener('input', () => { clearTimeout(el._tabTimer); el._tabTimer = setTimeout(syncTabFromUI, 400); });
+  });
+
+  // override tab selection to keep active tab in sync
+  const _oldRenderReqTabs = renderReqTabs;
+
+  // initialize tabs
+  ensureTabs();
+  const _active = getTabs().find(t => t.id === activeTabId);
+  if (_active?.req) loadRequest(_active.req);
+  renderReqTabs();
+
   renderEnvSelects();
   renderHistory();
   renderCollections();

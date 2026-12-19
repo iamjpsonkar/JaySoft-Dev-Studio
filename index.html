@@ -564,10 +564,15 @@
             </div>
 
             <div class="tool-card api-main">
+              <div class="req-tabs-bar">
+                <div id="apiReqTabs" class="req-tabs"></div>
+                <button class="btn ghost-btn icon-btn" id="apiNewTab" title="New request">+</button>
+              </div>
               <div class="api-request-bar">
                 <input id="apiReqName" class="field api-req-name" placeholder="Request name (optional)">
                 <select id="apiEnvActive" class="field" style="width:auto;max-width:180px" title="Active environment"></select>
                 <button class="btn ghost-btn" id="apiSaveReq">Save</button>
+                <button class="btn ghost-btn" id="apiDupReq">Duplicate</button>
               </div>
               <div class="tool-actions">
                 <select id="apiMethod" class="field mono" style="width:120px">
