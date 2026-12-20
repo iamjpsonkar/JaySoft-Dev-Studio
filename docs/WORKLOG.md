@@ -108,4 +108,17 @@ Newest first. Record what was done, verification, and the current/next state.
 - Issue `#4` completed on branch `DST-4`; `node --check app.js` and a Playwright smoke test pass.
 
 ### Next
-- Move to issue `#5` (`[API] Collections/environments v2: folders, rename, duplicate, bulk actions`) on a new `DST-5` branch from updated `main`.
+- Moved to issue `#5` (`[Quality] Add one-command automated smoke/regression tests`) on branch `DST-5`; see section below.
+
+## 2026-12-20 — Issue #5 automated smoke/regression tests
+
+### Done
+- Pulled merged PR #51 into `main` and created `DST-5`.
+- Added `tests/smoke.mjs`: local static server + mocked `fetch` Playwright smoke suite covering Base64, URL, JSON format/validate/sort/diff, JWT decode, UUID/ULID, hash, regex, epoch, CSV↔JSON, case, lorem, and API client mocked send/history/tabs/error/cancel flows.
+- Added `package.json` `npm test` command and documented local/CI run notes in README.
+
+### Current status
+- Issue `#5` completed on branch `DST-5`; `npm test` / `node tests/smoke.mjs` pass locally.
+
+### Next
+- Open PR for #5, merge after review, then create a new issue for a Home/landing page and implement it on priority (`DST-6`).
