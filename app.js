@@ -135,20 +135,20 @@
   }
   function closeWorkspaceTab(name) {
     let open = getOpenTabs().filter(x => x !== name);
-    const active = localStorage.getItem('devstudio.tool') || 'base64';
-    if (!open.length) open = [active !== name ? active : 'base64'];
+    const active = localStorage.getItem('devstudio.tool') || 'home';
+    if (!open.length) open = [active !== name ? active : 'home'];
     setOpenTabs(open);
     if (active === name) showTool(open[open.length - 1]);
     else renderWorkspaceTabs(active);
   }
 
   function showTool(name) {
-    if (!navItems.some(b => b.dataset.tool === name)) name = 'base64';
+    if (!navItems.some(b => b.dataset.tool === name)) name = 'home';
     ensureOpenTab(name);
     tools.forEach((t) => { t.hidden = t.id !== `tool-${name}`; });
     navItems.forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
     const label = toolLabel(name);
-    if (topbarHeading) topbarHeading.textContent = label;
+    if (topbarHeading) topbarHeading.textContent = name === 'home' ? 'Home' : label;
     localStorage.setItem('devstudio.tool', name);
     const hash = `#${name}`;
     if (location.hash !== hash) history.replaceState(null, '', hash);
@@ -158,6 +158,12 @@
     if (main) main.scrollTop = 0;
   }
   navItems.forEach((b) => b.addEventListener('click', () => showTool(b.dataset.tool)));
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-tool]');
+    if (!btn) return;
+    const name = btn.getAttribute('data-open-tool');
+    if (name) showTool(name);
+  });
   $('toolSearch').addEventListener('input', (e) => {
     const q = e.target.value.toLowerCase().trim();
     navItems.forEach((b) => {
@@ -1753,9 +1759,9 @@
   renderCollections();
 
   // ---------- init ----------
-  const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'base64';
+  const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'home';
   const exists = navItems.some(b => b.dataset.tool === initial);
-  const startTool = exists ? initial : 'base64';
+  const startTool = exists ? initial : 'home';
   const open = getOpenTabs();
   if (!open.length) setOpenTabs([startTool]);
   showTool(startTool);

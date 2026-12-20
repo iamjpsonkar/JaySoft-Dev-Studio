@@ -121,4 +121,16 @@ Newest first. Record what was done, verification, and the current/next state.
 - Issue `#5` completed on branch `DST-5`; `npm test` / `node tests/smoke.mjs` pass locally.
 
 ### Next
-- Open PR for #5, merge after review, then create a new issue for a Home/landing page and implement it on priority (`DST-6`).
+- Opened PR for #5 and merged; created Home/landing page issue #53 and implementing on `DST-6`.
+
+## 2026-12-20 — Issue #53 Home/landing page
+
+### Done
+- Created issue #53 for a Home/landing page and started `DST-6` from updated `main`.
+- Added a Home tool/view with project intro, local-only/privacy note, quick-start actions, and tool cards; made it the default landing view while preserving hash deep-links.
+
+### Current status
+- Issue #53 implemented locally on `DST-6`; `node --check app.js` and `npm test` pass.
+
+### Next
+- Commit/push DST-6, open PR, review/merge, then continue backlog (next open issue after #53).

@@ -30,6 +30,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [x] Harden API response viewer (#3) — preview cap/show-more, Pretty/Raw JSON, no-body/binary/CORS states, consistent metadata
 - [x] Redact persisted API secrets by default (#4) — masked history/collections/tabs/exports, opt-in raw storage, clear-data action
 - [x] Add automated smoke/regression tests (#5) — one-command local no-network Playwright suite + `npm test`
+- [x] Add Home/landing page (#53) — default local-first landing view with quick tool links; hash deep-links preserved
 - [ ] Add `LICENSE` file (MIT stated in README)
 - [ ] PWA/offline manifest (optional)
 - [ ] Accessibility pass (focus order, ARIA labels review, contrast)
