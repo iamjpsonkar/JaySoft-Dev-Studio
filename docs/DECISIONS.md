@@ -53,3 +53,8 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 - **Decision:** Read response as `ArrayBuffer`, detect JSON/text/binary/no-body states, keep raw bytes for download, and render a capped text preview with Pretty/Raw only for JSON.
 - **Why:** Large or binary bodies can freeze the UI, and browser fetch can hide headers or omit bodies for HEAD/204/CORS-limited responses.
 - **Consequence:** The viewer shows explicit state notes and consistent metadata pills; very large bodies require “Show more” or download instead of full eager rendering.
+
+### D11: API secrets are redacted in persisted data by default
+- **Decision:** Redact auth secrets and sensitive headers when saving history/collections/request tabs/exports unless the user explicitly opts into raw-secret storage; provide a local clear-data action.
+- **Why:** localStorage persists on shared browsers and exports are easy to share accidentally; secrets should not be stored by default.
+- **Consequence:** Restoring a redacted request may require re-entering secrets; raw storage is explicit and browser-local only.

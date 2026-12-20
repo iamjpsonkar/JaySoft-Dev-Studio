@@ -28,6 +28,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [x] Fix API response state regressions from compact UI work (#1) — response body/headers/status/time now feed filter/tests; side toggle persists
 - [x] Add API request lifecycle (#2) — loading/cancel states, AbortController, and stale-response/tab guards
 - [x] Harden API response viewer (#3) — preview cap/show-more, Pretty/Raw JSON, no-body/binary/CORS states, consistent metadata
+- [x] Redact persisted API secrets by default (#4) — masked history/collections/tabs/exports, opt-in raw storage, clear-data action
 - [ ] Add small automated smoke tests (Playwright) and a test script
 - [ ] Add `LICENSE` file (MIT stated in README)
 - [ ] PWA/offline manifest (optional)
