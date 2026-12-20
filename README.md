@@ -18,6 +18,14 @@ python3 -m http.server 4174
 # then open http://127.0.0.1:4174/
 ```
 
+## Privacy / local storage
+
+- The app is static and runs in your browser; requests you send from the API client go directly from your browser to the target URL (subject to CORS).
+- API client data is stored only in browser `localStorage` on this device: request tabs, history, collections, and environments.
+- By default, saved/exported API data redacts auth secrets and sensitive headers (Authorization/Cookie/API keys/tokens/password-like fields).
+- To store/export raw secrets, enable **Store/export raw secrets (opt-in)** in the API client's Env panel.
+- Use **Clear API data** in the same panel (or clear site data in your browser) to remove stored API data.
+
 ## GitHub Pages
 
 This is a static site (no build step). Enable GitHub Pages on the repository (Settings → Pages → Deploy from branch → `main` / root) to host it.

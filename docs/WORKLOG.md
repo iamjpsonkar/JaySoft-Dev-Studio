@@ -94,4 +94,18 @@ Newest first. Record what was done, verification, and the current/next state.
 - Issue `#3` completed on branch `DST-3`; `node --check app.js` and a Playwright smoke test pass.
 
 ### Next
-- Move to issue `#4` (`[API] Make history safe and useful: restore options, replay, persistence controls`) on a new `DST-4` branch from updated `main`.
+- Moved to issue `#4` on branch `DST-4`; see section below.
+
+## 2026-12-20 — Issue #4 redact persisted API secrets
+
+### Done
+- Pulled merged PR #50 into `main` and created `DST-4`.
+- Redacted auth secrets and sensitive headers in saved history, collections, request tabs, and exports by default.
+- Added explicit opt-in raw-secret storage and a one-click "Clear API data" action.
+- Documented localStorage behavior and removal in README and the API Env panel.
+
+### Current status
+- Issue `#4` completed on branch `DST-4`; `node --check app.js` and a Playwright smoke test pass.
+
+### Next
+- Move to issue `#5` (`[API] Collections/environments v2: folders, rename, duplicate, bulk actions`) on a new `DST-5` branch from updated `main`.
