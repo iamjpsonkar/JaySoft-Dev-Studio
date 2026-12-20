@@ -1058,12 +1058,45 @@
   const ENV_KEY = 'devstudio.api.envs';
   const HISTORY_KEY = 'devstudio.api.history';
   const COL_KEY = 'devstudio.api.collections';
+  const TABS_KEY = 'devstudio.api.tabs';
+  const ACTIVE_ENV_KEY = 'devstudio.api.activeEnv';
+  const SECRET_STORE_KEY = 'devstudio.api.storeSecrets';
+  const REDACTED = '[REDACTED]';
+  const SENSITIVE_HEADER_RE = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key)$/i;
+  const SENSITIVE_NAME_RE = /(token|secret|password|passwd|api[-_]?key|authorization|cookie|session|credential)/i;
   function loadJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || ''); } catch { return fallback; } }
   function saveJson(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+  function getStoreSecrets() { return localStorage.getItem(SECRET_STORE_KEY) === '1'; }
+  function setStoreSecrets(v) { localStorage.setItem(SECRET_STORE_KEY, v ? '1' : '0'); }
+  function redactSecret(v) { return getStoreSecrets() ? (v || '') : (v ? REDACTED : ''); }
+  function isSensitiveKey(key) { const k = String(key || '').trim(); return SENSITIVE_HEADER_RE.test(k) || SENSITIVE_NAME_RE.test(k); }
+  function redactKvRows(rows) {
+    return (rows || []).map(r => ({ ...r, value: (!getStoreSecrets() && r?.enabled !== false && isSensitiveKey(r?.key)) ? REDACTED : (r?.value || '') }));
+  }
+  function redactRequestForStorage(req) {
+    const r = JSON.parse(JSON.stringify(req || {}));
+    r.headers = redactKvRows(r.headers);
+    r.params = redactKvRows(r.params);
+    r.formData = redactKvRows(r.formData);
+    const auth = r.auth || {};
+    r.auth = {
+      token: redactSecret(auth.token),
+      user: getStoreSecrets() ? (auth.user || '') : (auth.user ? REDACTED : ''),
+      pass: redactSecret(auth.pass),
+      keyName: auth.keyName || '',
+      keyValue: redactSecret(auth.keyValue),
+    };
+    return r;
+  }
+  function scrubStoredApiData() {
+    saveJson(HISTORY_KEY, (loadJson(HISTORY_KEY, []) || []).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })).slice(0, 50));
+    saveJson(COL_KEY, (loadJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]) || []).map(c => ({ ...c, items: (c.items || []).map(redactRequestForStorage) })));
+    saveJson(TABS_KEY, (loadJson(TABS_KEY, []) || []).map(t => ({ ...t, name: t.name || t.req?.name || 'Request', req: redactRequestForStorage(t.req || {}) })));
+  }
   function getEnvs() { return loadJson(ENV_KEY, [{id:'default', name:'Default', vars:[]}]); }
   function setEnvs(v) { saveJson(ENV_KEY, v); }
-  function activeEnvId() { return localStorage.getItem('devstudio.api.activeEnv') || (getEnvs()[0] || {}).id || 'default'; }
-  function setActiveEnv(id) { localStorage.setItem('devstudio.api.activeEnv', id); renderEnvSelects(); }
+  function activeEnvId() { return localStorage.getItem(ACTIVE_ENV_KEY) || (getEnvs()[0] || {}).id || 'default'; }
+  function setActiveEnv(id) { localStorage.setItem(ACTIVE_ENV_KEY, id); renderEnvSelects(); }
 
   function renderEnvSelects() {
     const envs = getEnvs();
@@ -1283,7 +1316,7 @@
   function getHistory() { return loadJson(HISTORY_KEY, []); }
   function addHistory(entry) {
     const list = getHistory();
-    list.unshift(entry);
+    list.unshift({ ...entry, request: redactRequestForStorage(entry.request || {}) });
     saveJson(HISTORY_KEY, list.slice(0, 50));
     renderHistory();
   }
@@ -1345,7 +1378,7 @@
     const cols = getCollections(); cols.push({id:'col_'+Date.now(), name:name.trim(), items:[]}); setCollections(cols); renderCollections();
   });
   on('apiSaveReq', () => {
-    const req = collectRequest();
+    const req = redactRequestForStorage(collectRequest());
     if (!req.name) req.name = req.url || 'Untitled request';
     const cols = getCollections();
     let target = cols[0];
@@ -1358,7 +1391,13 @@
     target.items.push(req); setCollections(cols); renderCollections(); toast('Request saved');
   });
   on('apiExportData', () => {
-    const data = { collections: getCollections(), environments: getEnvs(), history: getHistory(), exportedAt: new Date().toISOString() };
+    const data = {
+      collections: (getCollections() || []).map(c => ({ ...c, items: (c.items || []).map(redactRequestForStorage) })),
+      environments: getEnvs(),
+      history: (getHistory() || []).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })),
+      exportedAt: new Date().toISOString(),
+      secretsRedacted: !getStoreSecrets(),
+    };
     const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'dev-studio-api.json'; a.click(); URL.revokeObjectURL(a.href);
   });
@@ -1366,9 +1405,10 @@
     const file = e.target.files?.[0]; if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (Array.isArray(data.collections)) setCollections(data.collections);
+      if (Array.isArray(data.collections)) setCollections((data.collections || []).map(c => ({ ...c, items: (c.items || []).map(redactRequestForStorage) })));
       if (Array.isArray(data.environments)) setEnvs(data.environments);
-      if (Array.isArray(data.history)) saveJson(HISTORY_KEY, data.history.slice(0,50));
+      if (Array.isArray(data.history)) saveJson(HISTORY_KEY, (data.history || []).slice(0,50).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })));
+      scrubStoredApiData();
       renderCollections(); renderHistory(); renderEnvSelects(); toast('Imported');
     } catch (err) { toast('Import failed: ' + errMsg(err), 'error'); }
     e.target.value = '';
@@ -1596,11 +1636,10 @@
   });
 
   // request tabs
-  const TABS_KEY = 'devstudio.api.tabs';
   function getTabs() { return loadJson(TABS_KEY, []); }
   function setTabs(v) { saveJson(TABS_KEY, v); }
   function newTabData(req) {
-    const r = req || collectRequest();
+    const r = redactRequestForStorage(req || collectRequest());
     return { id: 'tab_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name: r.name || 'New Request', req: r };
   }
   let activeTabId = localStorage.getItem('devstudio.api.activeTab') || '';
@@ -1652,7 +1691,7 @@
     const tabs = getTabs();
     const t = tabs.find(x => x.id === activeTabId);
     if (!t) return;
-    t.req = collectRequest();
+    t.req = redactRequestForStorage(collectRequest());
     t.name = t.req.name || `${t.req.method} ${t.req.url || 'Request'}`.slice(0, 28);
     setTabs(tabs);
   }
@@ -1669,6 +1708,39 @@
 
   // override tab selection to keep active tab in sync
   const _oldRenderReqTabs = renderReqTabs;
+
+  const secretToggle = $('apiStoreSecrets');
+  if (secretToggle) {
+    secretToggle.checked = getStoreSecrets();
+    secretToggle.addEventListener('change', () => {
+      setStoreSecrets(secretToggle.checked);
+      scrubStoredApiData();
+      saveActiveTab();
+      const active = getTabs().find(t => t.id === activeTabId);
+      if (active?.req) loadRequest(active.req);
+      renderReqTabs(); renderHistory(); renderCollections();
+      toast(getStoreSecrets() ? 'Raw secrets will be stored/exported on this browser' : 'Stored API secrets redacted', getStoreSecrets() ? 'warn' : 'ok');
+    });
+  }
+  on('apiClearSecrets', () => {
+    if (!confirm('Clear saved API history, collections, request tabs, and environment variables from this browser?')) return;
+    cancelActiveRequest('Canceled — data cleared');
+    saveJson(HISTORY_KEY, []);
+    saveJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]);
+    saveJson(ENV_KEY, [{id:'default', name:'Default', vars:[]}]);
+    saveJson(TABS_KEY, []);
+    localStorage.removeItem(ACTIVE_ENV_KEY);
+    localStorage.removeItem('devstudio.api.activeTab');
+    activeTabId = '';
+    ensureTabs();
+    activeTabId = getTabs()[0].id;
+    clearApiResponseState('API data cleared');
+    loadRequest(getTabs()[0].req);
+    renderReqTabs(); renderHistory(); renderCollections(); renderEnvSelects();
+    toast('Local API data cleared');
+  });
+
+  if (!getStoreSecrets()) scrubStoredApiData();
 
   // initialize tabs
   ensureTabs();
