@@ -18,6 +18,19 @@ python3 -m http.server 4174
 # then open http://127.0.0.1:4174/
 ```
 
+## Tests
+
+Run the local no-network smoke/regression suite (Playwright + bundled static server):
+
+```bash
+node tests/smoke.mjs
+```
+
+Notes:
+- Requires Node.js and Playwright (`playwright` package). You can point to an existing install with `PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs`.
+- Uses a local headless Chromium. Override with `CHROME_PATH=/path/to/chrome-headless-shell` if needed.
+- CI: install deps + Chromium, then run the same command (`node tests/smoke.mjs`). No external network access is required by the tests.
+
 ## Privacy / local storage
 
 - The app is static and runs in your browser; requests you send from the API client go directly from your browser to the target URL (subject to CORS).
