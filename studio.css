@@ -85,6 +85,9 @@ button:focus-visible, .field:focus-visible, .editor:focus-visible, .nav-item:foc
 }
 .sidebar-top { padding: 14px 16px 10px; }
 .brand { display: flex; align-items: center; gap: 10px; }
+.brand-home { background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; border-radius: 10px; }
+.brand-home:hover .brand-name { color: var(--accent); }
+.brand-home:hover .brand-mark { box-shadow: 0 6px 16px rgba(79,110,247,.16); }
 .brand-mark {
   width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
   background: linear-gradient(180deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 35%, var(--surface)));
