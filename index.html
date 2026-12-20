@@ -654,6 +654,7 @@
               <div class="response-head">
                 <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta" aria-live="polite">No request sent</span></div>
                 <div class="actions-spacer"></div>
+                <button class="btn ghost-btn" id="apiResViewToggle" hidden>Raw</button>
                 <button class="btn ghost-btn" id="apiCopyRes">Copy body</button>
                 <button class="btn ghost-btn" id="apiDownloadRes">Download</button>
               </div>
@@ -664,7 +665,9 @@
               </div>
               <div id="apiResBodyWrap">
                 <div class="pane-label"><span>Body</span><input id="apiResFilter" class="field" style="max-width:260px" placeholder="Filter response..."></div>
+                <div id="apiResBodyNote" class="meta" aria-live="polite"></div>
                 <pre id="apiResBody" class="editor out-pre" aria-live="polite">Send a request to see the response.</pre>
+                <div class="api-body-actions"><button class="link-btn" id="apiBodyShowMore" hidden>Show more</button></div>
               </div>
               <div id="apiResHeadersWrap" hidden>
                 <pre id="apiResHeaders" class="editor out-pre" aria-live="polite"></pre>

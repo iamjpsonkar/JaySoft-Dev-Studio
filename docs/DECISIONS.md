@@ -48,3 +48,8 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 - **Decision:** Each send increments a request token and records the active tab; cancellation/timeout/tab changes invalidate the token, and late responses must match both token and tab before updating state.
 - **Why:** `AbortController` does not guarantee an already-resolving fetch stops immediately, and switching request tabs can otherwise let an old response overwrite a newer view.
 - **Consequence:** Canceled, timeout, network/CORS, and success states have distinct status hints and pills; response state is cleared when switching, closing, duplicating, or creating tabs.
+
+### D10: Response body is rendered as a capped preview
+- **Decision:** Read response as `ArrayBuffer`, detect JSON/text/binary/no-body states, keep raw bytes for download, and render a capped text preview with Pretty/Raw only for JSON.
+- **Why:** Large or binary bodies can freeze the UI, and browser fetch can hide headers or omit bodies for HEAD/204/CORS-limited responses.
+- **Consequence:** The viewer shows explicit state notes and consistent metadata pills; very large bodies require “Show more” or download instead of full eager rendering.
