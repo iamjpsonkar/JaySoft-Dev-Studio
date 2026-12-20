@@ -42,6 +42,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - Regex uses JavaScript engine semantics (not PCRE).
 
 ## UI / Workspace
+- [x] Home/landing page with local-only privacy note and quick links to popular tools (default entry; deep links still work)
 - [x] Open tools as persistent, closable workspace tabs (localStorage)
 - [x] Customizable workbench: hide/resize sidebar, reorder/collapse nav groups, hide/resize split panes
 - [x] Compact, full-screen layout with dense controls, subtle transitions, and connected tab surfaces

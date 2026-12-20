@@ -29,8 +29,12 @@
 
       <div class="nav-scroll">
         <div class="nav-group">
+          <div class="nav-group-title">Studio</div>
+          <button class="nav-item active" data-tool="home"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-4.5h-5V21H5a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span class="nav-label">Home</span></button>
+        </div>
+        <div class="nav-group">
           <div class="nav-group-title">Encode / Decode</div>
-          <button class="nav-item active" data-tool="base64"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5M13 6l-2 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Base64</span></button>
+          <button class="nav-item" data-tool="base64"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5M13 6l-2 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Base64</span></button>
           <button class="nav-item" data-tool="url"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M10 13a5 5 0 0 0 7.07 0l3.54-3.54a5 5 0 0 0-7.07-7.07l-2.03 2.02" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7.07 0l-3.54 3.54a5 5 0 1 0 7.07 7.07l2.02-2.02" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">URL Encode</span></button>
           <button class="nav-item" data-tool="html"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M9 8 4 12l5 4M15 8l5 4-5 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">HTML Entities</span></button>
           <button class="nav-item" data-tool="jwt"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M8 11V8a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">JWT Decoder</span></button>
@@ -91,7 +95,59 @@
 
       <main class="main" id="main">
         <div class="workspace-tabs" id="workspaceTabs" aria-label="Open tools"></div>
-        <section class="tool" id="tool-base64">
+        <section class="tool" id="tool-home">
+          <div class="tool-head">
+            <div class="tool-title-wrap">
+              <div class="tool-icon home-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-4.5h-5V21H5a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div>
+              <div>
+                <p class="eyebrow">JaySoft</p>
+                <h1>Dev Studio</h1>
+                <p class="muted">Everyday developer utilities that run entirely in your browser. No accounts, no backend, no data leaving your machine.</p>
+              </div>
+            </div>
+          </div>
+          <div class="home-hero tool-card">
+            <div class="home-hero-copy">
+              <p class="home-kicker">Local-first workspace</p>
+              <h2 class="home-title">Small tools. Fast answers. <span class="accent">Private by default.</span></h2>
+              <p class="muted">Format data, decode tokens, test regex, build API requests, and generate IDs/hashes without uploading your input anywhere.</p>
+              <div class="tool-actions">
+                <button class="btn primary" data-open-tool="json">Open JSON Formatter</button>
+                <button class="btn" data-open-tool="api">Open API Client</button>
+                <button class="btn ghost-btn" data-open-tool="jwt">Decode JWT</button>
+              </div>
+              <div class="home-badges">
+                <span class="home-badge"><span class="dot"></span>Runs locally in browser</span>
+                <span class="home-badge">No build / static hosting</span>
+                <span class="home-badge">Open source</span>
+              </div>
+            </div>
+            <div class="home-hero-panel">
+              <div class="home-stat-grid">
+                <div class="home-stat"><span class="home-stat-num">14</span><span class="home-stat-label">Built-in tools</span></div>
+                <div class="home-stat"><span class="home-stat-num">0</span><span class="home-stat-label">Servers required</span></div>
+                <div class="home-stat"><span class="home-stat-num">100%</span><span class="home-stat-label">Client-side</span></div>
+              </div>
+              <p class="muted small" style="margin:12px 0 0">Tip: press <kbd class="kbd-hint" style="position:static;transform:none">/</kbd> to search tools.</p>
+            </div>
+          </div>
+          <div class="home-section-head">
+            <div>
+              <p class="eyebrow">Quick start</p>
+              <h2>Jump into a tool</h2>
+            </div>
+          </div>
+          <div class="home-grid">
+            <button class="home-card" data-open-tool="json"><span class="home-card-icon">{ }</span><span class="home-card-title">JSON Format</span><span class="home-card-desc">Pretty-print, validate, minify, and sort JSON.</span></button>
+            <button class="home-card" data-open-tool="api"><span class="home-card-icon">API</span><span class="home-card-title">API Client</span><span class="home-card-desc">Build requests, inspect responses, save history locally.</span></button>
+            <button class="home-card" data-open-tool="jwt"><span class="home-card-icon">JWT</span><span class="home-card-title">JWT Decoder</span><span class="home-card-desc">Decode header and payload claims without verification.</span></button>
+            <button class="home-card" data-open-tool="uuid"><span class="home-card-icon">ID</span><span class="home-card-title">UUID / ULID</span><span class="home-card-desc">Generate identifiers for tests and development.</span></button>
+            <button class="home-card" data-open-tool="base64"><span class="home-card-icon">64</span><span class="home-card-title">Base64</span><span class="home-card-desc">Encode/decode UTF-8 text safely.</span></button>
+            <button class="home-card" data-open-tool="regex"><span class="home-card-icon">.*</span><span class="home-card-title">Regex Tester</span><span class="home-card-desc">Test patterns, flags, and matches in real time.</span></button>
+          </div>
+          <p class="muted small home-footnote">Privacy note: tool inputs stay in this browser. API requests go directly from your browser to the URL you choose and are subject to CORS.</p>
+        </section>
+        <section class="tool" id="tool-base64" hidden>
           <div class="tool-head">
             <div class="tool-title-wrap">
               <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5M13 6l-2 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
