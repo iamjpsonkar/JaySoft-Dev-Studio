@@ -866,9 +866,20 @@
   function escapeAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
   let apiLastBody = '';
+  let apiLastBodyRaw = '';
+  let apiLastBodyPretty = '';
+  let apiLastBodyBuf = null;
   let apiLastHeaders = '';
   let apiLastStatus = 0;
   let apiLastTimeMs = 0;
+  let apiLastContentType = '';
+  let apiLastBodyNote = '';
+  let apiLastIsJson = false;
+  let apiLastIsBinary = false;
+  let apiLastView = 'pretty';
+  let apiLastBodyBytes = 0;
+  const API_BODY_PREVIEW_CHARS = 200000;
+  let apiBodyPreviewLimit = API_BODY_PREVIEW_CHARS;
 
   let apiRequestSeq = 0;
   let apiRequestPending = false;
@@ -906,8 +917,8 @@
     if (meta) meta.innerHTML = `<span class="res-pill warn">${escapeAttr(reason)}</span>`;
   }
   function clearApiResponseState(message = 'No request sent', state = '') {
-    apiLastBody = ''; apiLastHeaders = ''; apiLastStatus = 0; apiLastTimeMs = 0;
-    applyResponseFilter();
+    apiLastBody = ''; apiLastBodyRaw = ''; apiLastBodyPretty = ''; apiLastBodyBuf = null; apiLastHeaders = ''; apiLastStatus = 0; apiLastTimeMs = 0; apiLastContentType = ''; apiLastBodyNote = ''; apiLastIsJson = false; apiLastIsBinary = false; apiLastView = 'pretty'; apiLastBodyBytes = 0; apiBodyPreviewLimit = API_BODY_PREVIEW_CHARS;
+    renderApiBodyView();
     const meta = $('apiResMeta');
     if (meta) meta.innerHTML = '';
     setApiStatusHint(message, state);
@@ -922,6 +933,61 @@
     if (n < 1024) return `${n} B`;
     if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
     return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function isTextualContentType(type) {
+    const t = String(type || '').toLowerCase();
+    if (!t) return true;
+    if (t.startsWith('text/')) return true;
+    return /(json|xml|javascript|html|css|csv|yaml|yml|graphql|x-www-form-urlencoded|\+json|\+xml)/.test(t);
+  }
+  function isBinaryContentType(type) {
+    const t = String(type || '').toLowerCase();
+    if (!t) return false;
+    if (/^(image|audio|video)\//.test(t)) return true;
+    if (t.includes('octet-stream') || t.includes('pdf') || t.includes('zip') || t.includes('gzip') || t.includes('font/')) return true;
+    return !isTextualContentType(t);
+  }
+  function looksBinaryText(text) {
+    if (!text) return false;
+    let bad = 0; const len = Math.min(text.length, 4096);
+    for (let i = 0; i < len; i++) { const c = text.charCodeAt(i); if (c === 0 || (c < 7) || (c > 13 && c < 32) || c === 127) bad++; }
+    return bad / Math.max(1, len) > 0.1;
+  }
+  function setApiResMeta(pills) {
+    const meta = $('apiResMeta');
+    if (!meta) return;
+    meta.innerHTML = (pills || []).map(p => `<span class="res-pill ${p.cls || ''}">${escapeAttr(p.text)}</span>`).join('');
+  }
+  function currentApiBodySource() {
+    return apiLastIsJson && apiLastView === 'pretty' ? apiLastBodyPretty : apiLastBodyRaw;
+  }
+  function renderApiBodyView() {
+    const bodyOut = $('apiResBody');
+    const headersOut = $('apiResHeaders');
+    const note = $('apiResBodyNote');
+    const more = $('apiBodyShowMore');
+    const viewBtn = $('apiResViewToggle');
+    if (viewBtn) {
+      viewBtn.hidden = !apiLastIsJson;
+      viewBtn.textContent = apiLastView === 'pretty' ? 'Raw' : 'Pretty';
+      viewBtn.title = apiLastIsJson ? (apiLastView === 'pretty' ? 'Show raw JSON' : 'Show pretty JSON') : '';
+    }
+    const source = currentApiBodySource() || (apiLastBodyNote ? '' : 'Send a request to see the response.');
+    const q = ($('apiResFilter')?.value || '').trim().toLowerCase();
+    const filtered = source ? (q ? filterLines(source, q) : source) : '';
+    const truncated = !q && filtered && filtered.length > apiBodyPreviewLimit;
+    const shown = truncated ? filtered.slice(0, apiBodyPreviewLimit) : filtered;
+    if (bodyOut) bodyOut.textContent = shown || (apiLastBodyNote && !source ? apiLastBodyNote : 'Send a request to see the response.');
+    if (note) {
+      let msg = apiLastBodyNote || '';
+      if (truncated) msg = `${msg ? msg + ' ' : ''}Preview capped at ${fmtBytes(apiBodyPreviewLimit)} of ${fmtBytes(new Blob([filtered]).size)}.`;
+      if (q && source) msg = `${msg ? msg + ' ' : ''}Filter matches lines in the ${apiLastIsJson ? apiLastView : 'raw'} view.`;
+      note.textContent = msg;
+      note.style.display = msg ? 'block' : 'none';
+    }
+    if (more) more.hidden = !truncated;
+    if (headersOut) headersOut.textContent = apiLastHeaders ? (q ? filterLines(apiLastHeaders, q) : apiLastHeaders) : '';
   }
 
   function makeKvRow(key='', value='', enabled=true) {
@@ -1145,15 +1211,17 @@
     const lines = text.split('\n').filter(line => line.toLowerCase().includes(query));
     return lines.length ? lines.join('\n') : '(no matching lines)';
   }
-  function applyResponseFilter() {
-    const q = ($('apiResFilter')?.value || '').trim().toLowerCase();
-    const bodyOut = $('apiResBody');
-    const headersOut = $('apiResHeaders');
-    if (bodyOut) bodyOut.textContent = apiLastBody ? filterLines(apiLastBody, q) : 'Send a request to see the response.';
-    if (headersOut) headersOut.textContent = apiLastHeaders ? filterLines(apiLastHeaders, q) : '';
-  }
+  function applyResponseFilter() { renderApiBodyView(); }
   const resFilter = $('apiResFilter');
   if (resFilter) resFilter.addEventListener('input', applyResponseFilter);
+  const viewToggle = $('apiResViewToggle');
+  if (viewToggle) viewToggle.addEventListener('click', () => {
+    if (!apiLastIsJson) return;
+    apiLastView = apiLastView === 'pretty' ? 'raw' : 'pretty';
+    renderApiBodyView();
+  });
+  const showMore = $('apiBodyShowMore');
+  if (showMore) showMore.addEventListener('click', () => { apiBodyPreviewLimit = Math.max(apiBodyPreviewLimit * 2, (currentApiBodySource() || '').length); renderApiBodyView(); });
 
   function buildUrl() {
     const raw = resolveVars(get('apiUrl').trim());
@@ -1363,27 +1431,74 @@
       const res = await fetch(url, { method, headers, body, mode: 'cors', signal: controller.signal });
       if (!isCurrentApiRequest(requestToken, requestTabId)) return;
       const ms = Math.round(performance.now() - started);
-      const text = await res.text();
+      const contentType = res.headers.get('content-type') || '';
+      const bodyBuf = await res.arrayBuffer();
       if (!isCurrentApiRequest(requestToken, requestTabId)) return;
-      let pretty = text;
-      try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
-      apiLastBody = pretty || '(empty response)';
+      const bytes = bodyBuf.byteLength;
+      let headersText = [...res.headers.entries()].map(([k,v]) => `${k}: ${v}`).join('\n');
+      const headersRestricted = !headersText && res.type === 'opaque';
+      if (!headersText) headersText = headersRestricted ? '(headers unavailable — CORS-limited/opaque response)' : '(no headers)';
+
+      const isHead = method === 'HEAD';
+      const noBody = isHead || res.status === 204 || res.status === 205 || bytes === 0;
+      let bodyText = '';
+      let binary = false;
+      if (!noBody) {
+        const canText = isTextualContentType(contentType) && !isBinaryContentType(contentType);
+        if (canText) {
+          bodyText = new TextDecoder().decode(bodyBuf);
+          if (isBinaryContentType(contentType) || looksBinaryText(bodyText)) binary = true;
+        } else {
+          binary = true;
+        }
+      }
+
+      let pretty = bodyText;
+      let isJson = false;
+      if (!binary && !noBody) {
+        try { pretty = JSON.stringify(JSON.parse(bodyText), null, 2); isJson = true; } catch {}
+      }
+
+      apiLastBodyRaw = binary ? '' : bodyText;
+      apiLastBodyPretty = binary ? '' : pretty;
+      apiLastBody = isJson ? pretty : bodyText;
+      apiLastBodyBuf = bodyBuf;
+      apiLastIsJson = isJson;
+      apiLastIsBinary = binary;
+      apiLastHeaders = headersText;
       apiLastStatus = res.status;
       apiLastTimeMs = ms;
-      const hLines = [];
-      res.headers.forEach((v, k) => hLines.push(`${k}: ${v}`));
-      apiLastHeaders = hLines.join('\n') || '(no readable headers; browser may hide some)';
-      applyResponseFilter();
-      const size = new Blob([text]).size;
+      apiLastContentType = contentType;
+      apiLastBodyBytes = bytes;
+      apiLastView = isJson ? 'pretty' : 'raw';
+      apiBodyPreviewLimit = API_BODY_PREVIEW_CHARS;
+
+      if (noBody) {
+        apiLastBodyNote = isHead ? 'No body (HEAD request).' : (res.status === 204 || res.status === 205 ? `No body (HTTP ${res.status}).` : 'Empty response body.');
+        apiLastBodyRaw = ''; apiLastBodyPretty = ''; apiLastBody = '';
+      } else if (binary) {
+        apiLastBodyNote = `Binary/unsupported content${contentType ? ` (${contentType})` : ''}. Preview not shown; use Download.`;
+      } else {
+        apiLastBodyNote = '';
+      }
+      if (headersRestricted) apiLastBodyNote = `${apiLastBodyNote ? apiLastBodyNote + ' ' : ''}Headers may be hidden by CORS.`;
+
+      const filterInput = $('apiResFilter');
+      if (filterInput) filterInput.value = '';
+      renderApiBodyView();
       const ok = res.ok;
-      setApiStatusHint(`${res.status} ${res.statusText}`, ok ? 'ok' : 'error');
-      meta.innerHTML = [
-        `<span class="res-pill ${ok ? 'ok' : 'err'}">${res.status} ${escapeAttr(res.statusText || '')}</span>`,
-        `<span class="res-pill">${ms} ms</span>`,
-        `<span class="res-pill">${fmtBytes(size)}</span>`,
-        `<span class="res-pill">${escapeAttr(res.type)}</span>`,
-      ].join('');
-      addHistory({ method, url, status: `${res.status} ${res.statusText}`, when: Date.now(), request: reqSnapshot });
+      setApiStatusHint(`${res.status} ${res.statusText || ''}`.trim() || `HTTP ${res.status}`, ok ? 'ok' : 'error');
+      const pills = [
+        { cls: ok ? 'ok' : 'err', text: `${res.status} ${res.statusText || ''}`.trim() },
+        { text: `${ms} ms` },
+        { text: fmtBytes(bytes) },
+      ];
+      if (contentType) pills.push({ text: contentType });
+      if (noBody) pills.push({ text: isHead ? 'HEAD/no body' : 'No body' });
+      if (binary) pills.push({ cls: 'warn', text: 'Binary/unsupported' });
+      if (headersRestricted) pills.push({ cls: 'warn', text: 'CORS-limited headers' });
+      setApiResMeta(pills);
+      addHistory({ method, url, status: res.status, when: Date.now(), request: reqSnapshot });
       if (!ok) setStatus(`HTTP ${res.status}`, 'error'); else setStatus(`HTTP ${res.status} (${ms} ms)`, 'ok');
       runApiTests();
     } catch (e) {
@@ -1393,13 +1508,12 @@
       const timeoutHit = aborted && timedOut && !canceled;
       const label = canceled ? 'Canceled' : timeoutHit ? 'Timeout' : 'Network / CORS error';
       const msg = canceled ? activeCancelReason : timeoutHit ? 'Request timed out' : (e?.message ? e.message : String(e));
-      apiLastBody = msg;
-      apiLastHeaders = '';
-      apiLastStatus = 0;
-      apiLastTimeMs = 0;
-      applyResponseFilter();
+      clearApiResponseState(label, canceled ? 'warn' : 'error');
+      apiLastBodyRaw = msg; apiLastBody = msg;
+      apiLastBodyNote = canceled ? '' : 'Request did not return a readable response body.';
+      renderApiBodyView();
       setApiStatusHint(label, canceled ? 'warn' : 'error');
-      meta.innerHTML = `<span class="res-pill ${canceled ? 'warn' : 'err'}">${escapeAttr(label)}</span>`;
+      setApiResMeta([{ cls: canceled ? 'warn' : 'err', text: label }, { text: '0 B' }]);
       addHistory({ method: reqSnapshot.method, url: reqSnapshot.url, status: label, when: Date.now(), request: reqSnapshot });
       setStatus(msg, canceled ? '' : 'error');
     } finally {
@@ -1411,11 +1525,13 @@
   });
   on('apiCancel', () => cancelActiveRequest('Canceled'));
 
-  on('apiCopyRes', () => copyText($('apiResBody').textContent));
+  on('apiCopyRes', () => copyText(currentApiBodySource() || $('apiResBody').textContent || ''));
   on('apiDownloadRes', () => {
-    const text = $('apiResBody').textContent || '';
-    const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'response.txt'; a.click(); URL.revokeObjectURL(a.href);
+    const hasBinary = apiLastBodyBuf && apiLastIsBinary && apiLastBodyBytes > 0;
+    const name = hasBinary ? 'response.bin' : (apiLastIsJson ? 'response.json' : 'response.txt');
+    const type = hasBinary ? (apiLastContentType || 'application/octet-stream') : (apiLastIsJson ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8');
+    const blob = hasBinary ? new Blob([apiLastBodyBuf], { type }) : new Blob([currentApiBodySource() || ''], { type });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href);
   });
   on('apiClear', () => {
     cancelActiveRequest('Canceled');

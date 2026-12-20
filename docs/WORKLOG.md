@@ -80,4 +80,18 @@ Newest first. Record what was done, verification, and the current/next state.
 - Issue `#2` completed on branch `DST-2`; `node --check app.js` and a Playwright smoke test pass.
 
 ### Next
-- Move to issue `#3` (`[API] Harden response viewer: size cap, content types, no-body states, pretty/raw`) on a new `DST-3` branch from updated `main`.
+- Moved to issue `#3` on branch `DST-3`; see section below.
+
+## 2026-12-20 — Issue #3 response viewer hardening
+
+### Done
+- Pulled merged PR #49 into `main` and created `DST-3`.
+- Capped rendered response previews with a “Show more” escape hatch and kept raw bytes available for download.
+- Added JSON Pretty/Raw toggle and explicit no-body/HEAD/204, binary/unsupported, and CORS-limited header states.
+- Kept status, time, size, and content-type metadata consistent across response states.
+
+### Current status
+- Issue `#3` completed on branch `DST-3`; `node --check app.js` and a Playwright smoke test pass.
+
+### Next
+- Move to issue `#4` (`[API] Make history safe and useful: restore options, replay, persistence controls`) on a new `DST-4` branch from updated `main`.
