@@ -1,0 +1,11 @@
+// Cloudflare Worker config for the optional Dev Studio CORS proxy (agent/cors-worker.js).
+// Deployed by Cloudflare Workers Builds (root directory: agent). PROXY_TOKEN is deliberately not set here:
+// never commit secrets; the app's proxy transport does not send a token yet.
+{
+  "name": "dev-studio-proxy",
+  "main": "cors-worker.js",
+  "compatibility_date": "2025-01-01",
+  "vars": {
+    "ALLOWED_ORIGIN": "https://iamjpsonkar.github.io"
+  }
+}
