@@ -78,7 +78,12 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 - **Why:** Large or binary bodies can freeze the UI, and browser fetch can hide headers or omit bodies for HEAD/204/CORS-limited responses.
 - **Consequence:** The viewer shows explicit state notes and consistent metadata pills; very large bodies require “Show more” or download instead of full eager rendering.
 
-### D11: API secrets are redacted in persisted data by default
+### D11: API secrets are redacted in persisted data by default (superseded by D16)
 - **Decision:** Redact auth secrets and sensitive headers when saving history/collections/request tabs/exports unless the user explicitly opts into raw-secret storage; provide a local clear-data action.
 - **Why:** localStorage persists on shared browsers and exports are easy to share accidentally; secrets should not be stored by default.
 - **Consequence:** Restoring a redacted request may require re-entering secrets; raw storage is explicit and browser-local only.
+
+### D16: Secret redaction is removed; persisted data keeps values as typed
+- **Decision:** Remove the `[REDACTED]` masking of auth secrets and sensitive headers in history, collections, request tabs and exports, the opt-in "Store/export raw secrets" toggle, and the send-time guard that blocked requests containing the placeholder. Supersedes D11. The clear-data action stays.
+- **Why:** Requested by the owner: masked values made saved requests unusable until secrets were re-entered.
+- **Consequence:** Credentials are stored in plain text in this browser's localStorage and are included in exports and Postman/Dev Studio data files, so exports must be treated as secret. Values already saved as `[REDACTED]` before this change are now sent literally and must be re-entered once. Debug-log redaction (`js/log.js`) is unrelated and unchanged.

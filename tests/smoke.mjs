@@ -234,6 +234,13 @@ async function main() {
   // request tab create/switch
   await page.click('#apiNewTab');
   await waitFor(async() => (await page.locator('.req-tab').count()) >= 2, 'new tab');
+  {
+    const before = await page.locator('.req-tab').count();
+    await page.locator('.req-tab .close').last().click();
+    await waitFor(async () => (await page.locator('.req-tab').count()) === before - 1, 'request tab closes via its × button');
+    await page.click('#apiNewTab');
+    await waitFor(async () => (await page.locator('.req-tab').count()) === before, 'new tab restored after close');
+  }
   await page.fill('#apiUrl', 'https://api.example.test/second');
   await page.fill('#apiReqName', 'Second');
   // switch back to first tab (use DOM click to avoid pointer-interception flake on rerendered tabs)
@@ -404,12 +411,6 @@ async function main() {
   assert(!(await page.isVisible('#apiVarHint')), 'hint disappears when resolved');
   await page.click('[data-api-tab="auth"]');
   await page.selectOption('#apiAuthType', 'bearer');
-  await page.fill('#apiToken', '[REDACTED]');
-  const before = await page.evaluate(() => window.__mockApi.lastRequest?.url);
-  await page.click('#apiSend');
-  await waitFor(async () => (await text('#apiStatusMeta')).includes('Invalid request'), 'redacted placeholder blocks the send');
-  assert((await text('#apiResBody')).includes('still contains'), 'explains the placeholder problem');
-  assert((await page.evaluate(() => window.__mockApi.lastRequest?.url)) === before, 'nothing was sent with a placeholder');
   await page.fill('#apiToken', 'real');
 
   await page.evaluate(() => { window.__mockApi.mode = 'network'; });

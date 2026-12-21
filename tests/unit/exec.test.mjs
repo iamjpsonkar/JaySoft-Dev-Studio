@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { executeRequest, findRedacted } from '../../js/exec.js';
+import { executeRequest } from '../../js/exec.js';
 import { flatten, runCollection, parseDataFile } from '../../js/runner.js';
 import { createJar, parseSetCookie } from '../../js/cookies.js';
 import { pmRuntimeFactory } from '../../js/pm.js';
@@ -76,15 +76,4 @@ test('flatten inherits auth + scripts; runner honours iterations, stopOnFail, se
 test('parseDataFile: csv with quotes and json array', () => {
   assert.deepEqual(parseDataFile('a,b\n1,"x,y"\n2,"q""r"'), [{ a: '1', b: 'x,y' }, { a: '2', b: 'q"r' }]);
   assert.deepEqual(parseDataFile('[{"a":1}]'), [{ a: 1 }]);
-});
-
-test('requests that still contain the [REDACTED] storage placeholder are blocked with a clear message', async () => {
-  const scopes = { globals: {}, collection: { base: 'https://api.test' }, environment: {}, local: {} };
-  const sent = [];
-  await assert.rejects(executeRequest(req({ authType: 'bearer', auth: { token: '[REDACTED]' } }), { scopes, transport: fakeTransport(sent), runScript }), /header "Authorization" still contains "\[REDACTED\]"/);
-  assert.equal(sent.length, 0, 'nothing was sent');
-  assert.deepEqual(findRedacted({ url: 'https://x/?a=[REDACTED]', headers: { 'X-K': '[REDACTED]' }, body: '{"p":"[REDACTED]"}', formParts: [{ key: 'f', value: '[REDACTED]', type: 'text' }] }), ['URL', 'header "X-K"', 'body', 'form field "f"']);
-  // a {{variable}} token is fine
-  const ok = await executeRequest(req({ authType: 'bearer', auth: { token: '{{tok}}' } }), { scopes: { ...scopes, environment: { tok: 'T' } }, transport: fakeTransport(sent), runScript });
-  assert.equal(ok.nr.status, 200);
 });

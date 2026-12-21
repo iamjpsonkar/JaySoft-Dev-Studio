@@ -27,7 +27,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [x] Fix API response state regressions from compact UI work (#1) — response body/headers/status/time now feed filter/tests; side toggle persists
 - [x] Add API request lifecycle (#2) — loading/cancel states, AbortController, and stale-response/tab guards
 - [x] Harden API response viewer (#3) — preview cap/show-more, Pretty/Raw JSON, no-body/binary/CORS states, consistent metadata
-- [x] Redact persisted API secrets by default (#4) — masked history/collections/tabs/exports, opt-in raw storage, clear-data action
+- [x] Persisted API data (#4) — clear-data action. Secret redaction was added, then removed (D16)
 - [x] Add automated smoke/regression tests (#5) — one-command local no-network Playwright suite + `npm test`
 - [x] Add Home/landing page (#53) — default local-first landing view with quick tool links; hash deep-links preserved
 - [x] Postman-style API workbench, cURL/Postman/OpenAPI import, folders, runner, `pm.*` scripts, transports (this branch)

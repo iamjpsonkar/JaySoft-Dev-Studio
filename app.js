@@ -1148,46 +1148,32 @@ import { initApiUi } from './js/api-ui.js';
   const COL_KEY = 'devstudio.api.collections';
   const TABS_KEY = 'devstudio.api.tabs';
   const ACTIVE_ENV_KEY = 'devstudio.api.activeEnv';
-  const SECRET_STORE_KEY = 'devstudio.api.storeSecrets';
-  const REDACTED = '[REDACTED]';
-  const SENSITIVE_HEADER_RE = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key)$/i;
-  const SENSITIVE_NAME_RE = /(token|secret|password|passwd|api[-_]?key|authorization|cookie|session|credential)/i;
   function loadJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || ''); } catch { return fallback; } }
   function saveJson(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
-  function getStoreSecrets() { return localStorage.getItem(SECRET_STORE_KEY) === '1'; }
-  function setStoreSecrets(v) { localStorage.setItem(SECRET_STORE_KEY, v ? '1' : '0'); }
-  function redactSecret(v) { return getStoreSecrets() ? (v || '') : (v ? REDACTED : ''); }
-  function isSensitiveKey(key) { const k = String(key || '').trim(); return SENSITIVE_HEADER_RE.test(k) || SENSITIVE_NAME_RE.test(k); }
-  function redactKvRows(rows) {
-    return (rows || []).map(r => ({ ...r, value: (!getStoreSecrets() && r?.enabled !== false && isSensitiveKey(r?.key)) ? REDACTED : (r?.value || '') }));
-  }
-  function redactRequestForStorage(req) {
+  // Normalizes a request to the stored shape (defaults for every field); values are stored as entered.
+  const normalizeKvRows = (rows) => (rows || []).map(r => ({ ...r, value: r?.value || '' }));
+  function normalizeRequestForStorage(req) {
     const r = JSON.parse(JSON.stringify(req || {}));
-    r.headers = redactKvRows(r.headers);
-    r.params = redactKvRows(r.params);
-    r.formData = redactKvRows(r.formData);
+    r.headers = normalizeKvRows(r.headers);
+    r.params = normalizeKvRows(r.params);
+    r.formData = normalizeKvRows(r.formData);
     const auth = r.auth || {};
     const oa = auth.oauth || {};
     r.auth = {
-      token: redactSecret(auth.token),
-      user: getStoreSecrets() ? (auth.user || '') : (auth.user ? REDACTED : ''),
-      pass: redactSecret(auth.pass),
+      token: auth.token || '',
+      user: auth.user || '',
+      pass: auth.pass || '',
       keyName: auth.keyName || '',
-      keyValue: redactSecret(auth.keyValue),
+      keyValue: auth.keyValue || '',
       keyIn: auth.keyIn || 'header',
       prefix: auth.prefix || '',
-      oauth: { grant: oa.grant || '', tokenUrl: oa.tokenUrl || '', clientId: oa.clientId || '', clientSecret: redactSecret(oa.clientSecret), scope: oa.scope || '', user: getStoreSecrets() ? (oa.user || '') : (oa.user ? REDACTED : ''), pass: redactSecret(oa.pass) },
+      oauth: { grant: oa.grant || '', tokenUrl: oa.tokenUrl || '', clientId: oa.clientId || '', clientSecret: oa.clientSecret || '', scope: oa.scope || '', user: oa.user || '', pass: oa.pass || '' },
     };
     return r;
   }
-  const redactAuthOnly = (authType, auth) => redactRequestForStorage({ authType, auth }).auth;
-  function redactItems(items) { return (items || []).map(it => it && it.type === 'folder' ? { ...it, ...(it.auth ? { auth: redactAuthOnly(it.authType, it.auth) } : {}), items: redactItems(it.items) } : redactRequestForStorage(it)); }
-  function redactCollectionForStorage(c) { return { ...c, ...(c.auth ? { auth: redactAuthOnly(c.authType, c.auth) } : {}), items: redactItems(c.items) }; }
-  function scrubStoredApiData() {
-    saveJson(HISTORY_KEY, (loadJson(HISTORY_KEY, []) || []).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })).slice(0, 50));
-    saveJson(COL_KEY, (loadJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]) || []).map(redactCollectionForStorage));
-    saveJson(TABS_KEY, (loadJson(TABS_KEY, []) || []).map(t => ({ ...t, name: t.name || t.req?.name || 'Request', req: redactRequestForStorage(t.req || {}) })));
-  }
+  const normalizeAuthOnly = (authType, auth) => normalizeRequestForStorage({ authType, auth }).auth;
+  function normalizeItemsForStorage(items) { return (items || []).map(it => it && it.type === 'folder' ? { ...it, ...(it.auth ? { auth: normalizeAuthOnly(it.authType, it.auth) } : {}), items: normalizeItemsForStorage(it.items) } : normalizeRequestForStorage(it)); }
+  function normalizeCollectionForStorage(c) { return { ...c, ...(c.auth ? { auth: normalizeAuthOnly(c.authType, c.auth) } : {}), items: normalizeItemsForStorage(c.items) }; }
   function getEnvs() { return loadJson(ENV_KEY, [{id:'default', name:'Default', vars:[]}]); }
   function setEnvs(v) { saveJson(ENV_KEY, v); }
   function activeEnvId() { return localStorage.getItem(ACTIVE_ENV_KEY) || (getEnvs()[0] || {}).id || 'default'; }
@@ -1470,7 +1456,7 @@ import { initApiUi } from './js/api-ui.js';
   function getHistory() { return loadJson(HISTORY_KEY, []); }
   function addHistory(entry) {
     const list = getHistory();
-    list.unshift({ ...entry, request: redactRequestForStorage(entry.request || {}) });
+    list.unshift({ ...entry, request: normalizeRequestForStorage(entry.request || {}) });
     saveJson(HISTORY_KEY, list.slice(0, 50));
     renderHistory();
   }
@@ -1515,20 +1501,18 @@ import { initApiUi } from './js/api-ui.js';
   function setCollections(v) { saveJson(COL_KEY, v); }
   function renderCollections() { apiUi?.renderTree(); }
   function importDevStudioData(data) {
-    if (Array.isArray(data.collections)) setCollections((data.collections || []).map(redactCollectionForStorage));
+    if (Array.isArray(data.collections)) setCollections((data.collections || []).map(normalizeCollectionForStorage));
     if (Array.isArray(data.environments)) setEnvs(data.environments);
-    if (Array.isArray(data.history)) saveJson(HISTORY_KEY, (data.history || []).slice(0,50).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })));
-    scrubStoredApiData();
+    if (Array.isArray(data.history)) saveJson(HISTORY_KEY, (data.history || []).slice(0,50).map(h => ({ ...h, request: normalizeRequestForStorage(h.request || {}) })));
     renderCollections(); renderHistory(); renderEnvSelects();
   }
   function exportDevStudioData() {
     return {
-      collections: (getCollections() || []).map(redactCollectionForStorage),
+      collections: (getCollections() || []).map(normalizeCollectionForStorage),
       environments: getEnvs(),
       globals: getGlobals(),
-      history: (getHistory() || []).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })),
+      history: (getHistory() || []).map(h => ({ ...h, request: normalizeRequestForStorage(h.request || {}) })),
       exportedAt: new Date().toISOString(),
-      secretsRedacted: !getStoreSecrets(),
     };
   }
   /** Headless execution for the Collection Runner (shares the pipeline with Send). */
@@ -1823,7 +1807,7 @@ import { initApiUi } from './js/api-ui.js';
   function getTabs() { return loadJson(TABS_KEY, []); }
   function setTabs(v) { saveJson(TABS_KEY, v); }
   function newTabData(req) {
-    const r = redactRequestForStorage(req || collectRequest());
+    const r = normalizeRequestForStorage(req || collectRequest());
     return { id: 'tab_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name: r.name || 'New Request', req: r };
   }
   let activeTabId = localStorage.getItem('devstudio.api.activeTab') || '';
@@ -1838,26 +1822,11 @@ import { initApiUi } from './js/api-ui.js';
     const root = $('apiReqTabs'); if (!root) return;
     root.innerHTML = '';
     tabs.forEach(t => {
-      const el = document.createElement('button');
+      const el = document.createElement('div');
       el.className = 'req-tab' + (t.id === activeTabId ? ' active' : '');
-      el.innerHTML = `<span class="name">${escapeAttr(t.name || t.req?.method || 'Request')}</span><span class="close" title="Close">×</span>`;
-      el.addEventListener('click', (e) => {
-        if (e.target.closest('.close')) {
-          e.stopPropagation();
-          let list = getTabs();
-          if (list.length <= 1) return;
-          list = list.filter(x => x.id !== t.id);
-          setTabs(list);
-          if (activeTabId === t.id) {
-            cancelActiveRequest('Canceled — tab closed');
-            activeTabId = list[0].id;
-            clearApiResponseState();
-            loadRequest(list[0].req);
-          }
-          localStorage.setItem('devstudio.api.activeTab', activeTabId);
-          renderReqTabs();
-          return;
-        }
+      el.setAttribute('role', 'tab'); el.tabIndex = 0;
+      el.innerHTML = `<span class="name">${escapeAttr(t.name || t.req?.method || 'Request')}</span><button type="button" class="close" title="Close" aria-label="Close tab">×</button>`;
+      const activate = () => {
         saveActiveTab();
         if (activeTabId !== t.id) {
           cancelActiveRequest('Canceled — switched tab');
@@ -1867,6 +1836,28 @@ import { initApiUi } from './js/api-ui.js';
         }
         loadRequest(t.req);
         renderReqTabs();
+      };
+      const closeTab = () => {
+        let list = getTabs();
+        apiLog.debug('close request tab', { tabId: t.id, open: list.length, wasActive: activeTabId === t.id });
+        if (list.length <= 1) return;
+        list = list.filter(x => x.id !== t.id);
+        setTabs(list);
+        if (activeTabId === t.id) {
+          cancelActiveRequest('Canceled — tab closed');
+          activeTabId = list[0].id;
+          clearApiResponseState();
+          loadRequest(list[0].req);
+        }
+        localStorage.setItem('devstudio.api.activeTab', activeTabId);
+        renderReqTabs();
+      };
+      el.querySelector('.close').addEventListener('click', (e) => { e.stopPropagation(); closeTab(); });
+      el.addEventListener('click', activate);
+      el.addEventListener('keydown', (e) => {
+        if (e.target !== el) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
+        else if (e.key === 'Delete') { e.preventDefault(); closeTab(); }
       });
       root.appendChild(el);
     });
@@ -1875,7 +1866,7 @@ import { initApiUi } from './js/api-ui.js';
     const tabs = getTabs();
     const t = tabs.find(x => x.id === activeTabId);
     if (!t) return;
-    t.req = redactRequestForStorage(collectRequest());
+    t.req = normalizeRequestForStorage(collectRequest());
     t.name = t.req.name || `${t.req.method} ${t.req.url || 'Request'}`.slice(0, 28);
     setTabs(tabs);
   }
@@ -1910,19 +1901,6 @@ import { initApiUi } from './js/api-ui.js';
     el.addEventListener('change', () => { clearTimeout(el._tabTimer); el._tabTimer = setTimeout(syncTabFromUI, 100); });
   });
 
-  const secretToggle = $('apiStoreSecrets');
-  if (secretToggle) {
-    secretToggle.checked = getStoreSecrets();
-    secretToggle.addEventListener('change', () => {
-      setStoreSecrets(secretToggle.checked);
-      scrubStoredApiData();
-      saveActiveTab();
-      const active = getTabs().find(t => t.id === activeTabId);
-      if (active?.req) loadRequest(active.req);
-      renderReqTabs(); renderHistory(); renderCollections();
-      toast(getStoreSecrets() ? 'Raw secrets will be stored/exported on this browser' : 'Stored API secrets redacted', getStoreSecrets() ? 'warn' : 'ok');
-    });
-  }
   on('apiClearSecrets', async () => {
     if (!(await askConfirm('Clear API data', 'Clear saved API history, collections, request tabs, globals, cookies and environment variables from this browser?', 'Clear'))) return;
     saveJson(GLOBALS_KEY, []); saveJson(COOKIES_KEY, []); cookieJar.clear();
@@ -1942,8 +1920,6 @@ import { initApiUi } from './js/api-ui.js';
     toast('Local API data cleared');
   });
 
-  if (!getStoreSecrets()) scrubStoredApiData();
-
   // initialize tabs
   ensureTabs();
   const _active = getTabs().find(t => t.id === activeTabId);
@@ -1954,10 +1930,9 @@ import { initApiUi } from './js/api-ui.js';
     $, $$, escapeAttr, toast, setStatus, errMsg, newId, log: createLogger('api-ui'),
     getCollections, setCollections, getEnvs, setEnvs, getGlobals, setGlobals,
     collectRequest, loadRequest, syncTabFromUI, openRequestInTab, activeTabRef, setActiveTabRef, getTabs,
-    activeEnvId, setActiveEnv, renderEnvSelects, renderHistory, redactCollectionForStorage, redactRequestForStorage,
+    activeEnvId, setActiveEnv, renderEnvSelects, renderHistory, normalizeCollectionForStorage, normalizeRequestForStorage,
     importDevStudioData, exportDevStudioData, getJar: () => cookieJar, saveJar,
     makeScopes, persistScopes, runnerExecute, showSideTab, showReqTab: (name) => { $('apiPanel-settings') && $$('.api-tab[data-api-tab]').find(t => t.dataset.apiTab === name)?.click(); },
-    isStoringSecrets: getStoreSecrets,
   });
 
   renderEnvSelects();

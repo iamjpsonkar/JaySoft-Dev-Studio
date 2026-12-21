@@ -49,7 +49,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] API client with request tabs, history, collections, environments, import/export, code snippets (cURL/fetch/Python), response filtering, and simple response tests (filter/tests read latest in-memory response; side-panel toggle persists)
 - [x] API request lifecycle: disabled/loading Send, Cancel via AbortController, distinct canceled/timeout/network/success states, and stale-response guards across tab switches
 - [x] API response viewer hardening: capped preview with Show more/download, JSON Pretty/Raw toggle, explicit no-body/HEAD/204/binary/CORS-header states, and consistent status/time/size/type metadata
-- [x] API privacy/storage controls: redact sensitive auth/headers in saved history/collections/tabs/exports by default, opt-in raw-secrets storage, and one-click local API data clear
+- [x] API storage controls: one-click local API data clear. Saved/exported data keeps values as typed (no secret redaction; see D16)
 - [x] Compact UI: shared spacing tokens, one-line tool headers, tighter app bar
 - [x] **API workbench layout** (Postman-style): icon rail + collections/history/env/cookies panel, request tabs, single request line, resizable response pane (dock bottom/right, persisted), status bar with transport + env, responsive drawer layout
 - [x] **cURL import**: paste into the URL bar or Import dialog (quotes, `$'..'`, continuations, Windows cmd, common flags; warnings for anything ignored)
@@ -63,5 +63,5 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Transports** to work around CORS: Direct, Local agent (`agent/`), Browser extension (`extension/`), custom proxy (`agent/cors-worker.js`)
 - [x] Cookie jar (agent transport), response Cookies / Test results / Console tabs
 
-- [x] Safety/UX: requests carrying a `[REDACTED]` storage placeholder are blocked with an explanation; unresolved `{{vars}}` hint under the URL bar; opaque network errors offer a one-click switch to the local agent (with agent detection)
+- [x] Safety/UX: unresolved `{{vars}}` hint under the URL bar; opaque network errors offer a one-click switch to the local agent (with agent detection)
 - [x] Response **Preview** tab (HTML in a script-less, network-less sandboxed iframe; common images), history search, `Ctrl/Cmd+Enter` send and `Ctrl/Cmd+S` save

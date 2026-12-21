@@ -186,7 +186,7 @@ export function initApiUi(h) {
 
   // ---------------------------------------------------------------- save request
   $('apiSaveReq')?.addEventListener('click', () => {
-    const req = h.redactRequestForStorage(h.collectRequest());
+    const req = h.normalizeRequestForStorage(h.collectRequest());
     if (!req.name) req.name = req.url || 'Untitled request';
     const ref = h.activeTabRef();
     if (ref) {
@@ -228,7 +228,7 @@ export function initApiUi(h) {
     const authTypes = [['inherit', isCol ? 'None (no auth)' : 'Inherit from parent'], ['bearer', 'Bearer token'], ['basic', 'Basic auth'], ['apikey', 'API key'], ['oauth2', 'OAuth 2.0 (access token)']];
     const wrap = document.createElement('div'); wrap.style.display = 'contents';
     wrap.innerHTML = `<label class="stack">Name<input class="field" id="nsName" value="${esc(node.name)}"></label>
-      <div class="note">Auth applies to requests set to “Inherit”. Literal secrets are redacted on save unless raw-secret storage is on, so prefer <code>{{variables}}</code>.</div>
+      <div class="note">Auth applies to requests set to “Inherit”. Prefer <code>{{variables}}</code> over literal secrets: saved values are stored as typed in this browser.</div>
       <div class="row"><label class="stack" style="flex:1">Auth type<select class="field" id="nsAuthType">${authTypes.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label></div>
       <div class="apikey-grid" id="nsAuthFields"></div>
       ${isCol ? '<div><div class="pane-label"><span>Collection variables</span><button class="link-btn" id="nsAddVar" type="button">+ Add</button></div><div class="kv-editor" id="nsVars"></div></div>' : ''}
@@ -259,7 +259,7 @@ export function initApiUi(h) {
       n.name = $('nsName').value.trim() || n.name;
       const t = $('nsAuthType').value; const g = (id) => $(id)?.value || '';
       n.authType = t;
-      n.auth = h.redactRequestForStorage({ authType: t, auth: { token: g('nsToken'), user: g('nsUser'), pass: g('nsPass'), keyName: g('nsKeyName'), keyValue: g('nsKeyValue'), keyIn: g('nsKeyIn') || 'header', prefix: g('nsPrefix') || 'Bearer' } }).auth;
+      n.auth = h.normalizeRequestForStorage({ authType: t, auth: { token: g('nsToken'), user: g('nsUser'), pass: g('nsPass'), keyName: g('nsKeyName'), keyValue: g('nsKeyValue'), keyIn: g('nsKeyIn') || 'header', prefix: g('nsPrefix') || 'Bearer' } }).auth;
       const pre = $('nsPre').value; const test = $('nsTest').value;
       if (pre.trim() || test.trim()) n.scripts = { pre, test, enabled: $('nsScriptsOn').checked, imported: false }; else delete n.scripts;
       if (isCol) n.vars = $$('.kv-row-editor', $('nsVars')).map((r) => { const i = r.querySelectorAll('input'); return { enabled: i[0].checked, key: i[1].value.trim(), value: i[2].value }; }).filter((v) => v.key);
@@ -309,7 +309,7 @@ export function initApiUi(h) {
           h.syncTabFromUI();
           summary = r.requests.length === 1 ? `Imported 1 request (${r.requests[0].method} ${r.requests[0].url})` : `Imported ${r.requests.length} requests into new tabs`;
         } else if (r.kind === 'postman-collection' || r.kind === 'openapi') {
-          const cols = h.getCollections(); cols.push(h.redactCollectionForStorage(r.collection)); h.setCollections(cols); h.showSideTab('collections'); renderTree();
+          const cols = h.getCollections(); cols.push(h.normalizeCollectionForStorage(r.collection)); h.setCollections(cols); h.showSideTab('collections'); renderTree();
           summary = `Imported collection “${r.collection.name}” (${r.stats.requests} requests, ${r.stats.folders} folders)`;
         } else if (r.kind === 'postman-environment') {
           if (r.isGlobals) { const g = h.getGlobals(); r.environment.vars.forEach((v) => { const f = g.find((x) => x.key === v.key); if (f) f.value = v.value; else g.push({ key: v.key, value: v.value, enabled: v.enabled }); }); h.setGlobals(g); }
@@ -364,7 +364,7 @@ export function initApiUi(h) {
       <label class="stack">Iterations<input class="field" id="rnIter" type="number" min="1" value="1" style="width:90px"></label>
       <label class="stack">Delay (ms)<input class="field" id="rnDelay" type="number" min="0" value="0" style="width:100px"></label></div>
       <div class="row"><label class="check"><input type="checkbox" id="rnStop"> Stop on first failure</label><label class="stack">Data file (CSV / JSON array, one iteration per row)<input type="file" id="rnData" class="field" accept=".csv,.json,text/csv,application/json"></label></div>
-      <div class="note">Uses the transport selected in Settings and the active environment. Saved requests keep redacted secrets, so use <code>{{variables}}</code> for tokens. Failed = status ≥ 400, script error or failed test.</div>
+      <div class="note">Uses the transport selected in Settings and the active environment. Saved requests keep values as typed, so prefer <code>{{variables}}</code> for tokens. Failed = status ≥ 400, script error or failed test.</div>
       <div id="rnSummary" class="meta"></div>
       <div style="overflow:auto"><table class="run-table"><thead><tr><th>#</th><th>Request</th><th>Status</th><th>Time</th><th>Tests</th><th>Notes</th></tr></thead><tbody id="rnRows"></tbody></table></div>`;
     let controller = null; let lastRun = null;

@@ -2,6 +2,10 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-21 — Remove secret redaction (D16)
+- Removed `[REDACTED]` masking on save/export, the opt-in raw-secrets toggle, the startup scrub, the `secretsRedacted` export flag and the send guard (`findRedacted`). Kept the request-shape normalizer (renamed `normalizeRequestForStorage`). Removed the guard unit test and smoke assertions.
+- Existing `[REDACTED]` values already in localStorage are not migrated; re-enter them once.
+
 ## 2026-12-21 — UI overhaul + Postman-style API client (single branch)
 
 ### Done

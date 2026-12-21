@@ -627,8 +627,7 @@
                 </div>
                 <p class="muted small" style="margin-top:10px">Use <code>{{variable}}</code> in URL, headers, body and auth. Dynamic: <code>{{$guid}}</code>, <code>{{$timestamp}}</code>, <code>{{$randomInt}}</code>. Pick <b>Globals</b> in the list to edit global variables.</p>
                 <div class="pane-label" style="margin-top:12px"><span>Privacy / storage</span></div>
-                <label class="check small"><input type="checkbox" id="apiStoreSecrets"> Store/export raw secrets (opt-in)</label>
-                <p class="muted small" style="margin:8px 0 0">History, saved requests, and exports redact auth secrets and sensitive headers by default. Data stays in this browser's localStorage.</p>
+                <p class="muted small" style="margin:8px 0 0">History, saved requests, and exports keep values as typed, including auth secrets and headers. Data stays in this browser's localStorage.</p>
                 <div class="side-actions" style="margin-top:10px">
                   <button class="btn ghost-btn danger-hover" id="apiClearSecrets">Clear API data</button>
                 </div>
