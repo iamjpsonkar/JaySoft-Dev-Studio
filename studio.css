@@ -568,6 +568,11 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; user-sel
 .status-pill.plain { cursor: default; }
 .status-pill.on { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 25%, var(--border)); }
 .status-pill.warn { color: var(--warn); background: var(--warn-soft); }
+.view-seg { display: inline-flex; gap: 4px; }
+/* Pane layout: hide either side of the request/response split to give the other the whole area. */
+.wb-split.view-req .wb-res, .wb-split.view-req .wb-resizer, .wb-split.view-res .wb-req, .wb-split.view-res .wb-resizer { display: none; }
+.wb-split.view-req .wb-req, .wb-split.dock-right.view-req .wb-req, .wb-split.view-res .wb-res { flex: 1 1 auto; min-width: 0; }
+.wb-split.view-res #apiResBody.out-pre { min-height: calc(100vh - 430px); }
 .menu { position: relative; }
 .menu > summary { list-style: none; }
 .menu > summary::-webkit-details-marker { display: none; }

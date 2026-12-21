@@ -2,6 +2,9 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-21 — Pane layout switcher + agent download
+- Request / Split / Response buttons in the API client status bar (persisted in `devstudio.api.split`); Local agent settings now have a download link for `agent/dev-studio-agent.mjs`. Smoke test covers both. Verified the downloaded file is byte-identical to the repo copy.
+
 ## 2026-12-21 — Default transport = hosted proxy (D17)
 - `DEFAULT_TRANSPORT` now uses the Cloudflare Worker proxy; added a unit test for defaults vs saved settings; smoke test pins `direct`. Unit tests: 41.
 

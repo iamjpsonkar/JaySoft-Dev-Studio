@@ -242,6 +242,13 @@ async function main() {
     await page.click('#apiNewTab');
     await waitFor(async () => (await page.locator('.req-tab').count()) === before, 'new tab restored after close');
   }
+  // pane layout: request-only / response-only / split
+  await page.click('#wbViewSeg [data-view="response"]');
+  assert(!(await page.isVisible('#wbReq')) && (await page.isVisible('#wbRes')), 'response-only hides the request pane');
+  await page.click('#wbViewSeg [data-view="request"]');
+  assert((await page.isVisible('#wbReq')) && !(await page.isVisible('#wbRes')), 'request-only hides the response pane');
+  await page.click('#wbViewSeg [data-view="split"]');
+  assert((await page.isVisible('#wbReq')) && (await page.isVisible('#wbRes')), 'split shows both panes');
   await page.fill('#apiUrl', 'https://api.example.test/second');
   await page.fill('#apiReqName', 'Second');
   // switch back to first tab (use DOM click to avoid pointer-interception flake on rerendered tabs)
@@ -366,6 +373,7 @@ async function main() {
   await page.fill('#apiUrl', 'https://api.example.test/via-agent');
   await page.click('[data-api-tab="settings"]');
   await page.selectOption('#apiTransportMode', 'agent');
+  assert((await page.getAttribute('#apiAgentDownload', 'href')) === 'agent/dev-studio-agent.mjs', 'agent download link is shown');
   await page.fill('#apiAgentToken', 'tkn');
   await page.dispatchEvent('#apiAgentToken', 'change');
   assert((await text('#apiTransportPill')).includes('Local agent'), 'transport pill reflects mode');

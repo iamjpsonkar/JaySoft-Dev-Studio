@@ -1579,7 +1579,7 @@ import { initApiUi } from './js/api-ui.js';
     saveTransportSettings({ ...s, mode: 'agent' });
     apiUi?.refreshTransport();
     $$('.api-tab[data-api-tab]').find(t => t.dataset.apiTab === 'settings')?.click();
-    if (found === 'absent') { $('apiFixMsg').textContent = 'No agent found at ' + s.agentUrl + '. Run `npm run agent`, then paste its token in Settings and Send again.'; apiLog.info('agent not found'); }
+    if (found === 'absent') { $('apiFixMsg').textContent = 'No agent found at ' + s.agentUrl + '. Download the agent script under Settings → Transport and run `node dev-studio-agent.mjs` (or `npm run agent` from the repo), then paste its token there and Send again.'; apiLog.info('agent not found'); }
     else { $('apiFixMsg').textContent = 'Agent found. Paste its token in Settings → Transport, then Send again.'; $('apiAgentToken')?.focus(); apiLog.info('agent detected', { state: found }); }
   });
 

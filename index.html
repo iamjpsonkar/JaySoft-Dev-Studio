@@ -767,7 +767,8 @@
                         <input id="apiAgentToken" class="field mono" type="password" placeholder="Agent token (printed when the agent starts)" autocomplete="off">
                         <label class="check"><input type="checkbox" id="apiInsecure"> Skip TLS verification (agent only)</label>
                         <div class="tool-actions" style="margin:0"><button class="btn" id="apiTransportTest">Test connection</button><span class="meta" id="apiTransportMeta"></span></div>
-                        <p class="muted small" style="margin:0">Run <code>node agent/dev-studio-agent.mjs</code> on your machine. The agent only accepts allow-listed origins and requires the token.</p>
+                        <div class="tool-actions" style="margin:0"><a class="btn" id="apiAgentDownload" href="agent/dev-studio-agent.mjs" download="dev-studio-agent.mjs">Download agent script</a></div>
+                        <p class="muted small" style="margin:0">Save the script on the machine running your browser, then run <code>node dev-studio-agent.mjs</code> (Node 18+, no install). It prints a token to paste above. The agent only accepts allow-listed origins and requires the token. From a clone of the repo you can run <code>npm run agent</code> instead.</p>
                       </div>
                       <div id="apiTransportExt" hidden class="settings-grid">
                         <div class="tool-actions" style="margin:0"><button class="btn" id="apiExtTest">Check extension</button><span class="meta" id="apiExtMeta"></span></div>
@@ -830,6 +831,11 @@
             <button class="status-pill" id="apiTransportPill" title="Change transport">Transport: Direct</button>
             <span class="status-pill plain" id="apiStatusEnv">Env: Default</span>
             <span class="wb-status-spacer"></span>
+            <div class="view-seg" id="wbViewSeg" role="group" aria-label="Pane layout">
+              <button class="status-pill" type="button" data-view="request" aria-pressed="false" title="Show the request only (hide the response)">Request</button>
+              <button class="status-pill on" type="button" data-view="split" aria-pressed="true" title="Show request and response">Split</button>
+              <button class="status-pill" type="button" data-view="response" aria-pressed="false" title="Show the response only (hide the request)">Response</button>
+            </div>
             <button class="status-pill" id="apiRunnerBtn" title="Run a collection">▶ Runner</button>
           </div>
         </section>

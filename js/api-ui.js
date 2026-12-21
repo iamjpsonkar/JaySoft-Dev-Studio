@@ -448,6 +448,19 @@ export function initApiUi(h) {
   const split = $('wbSplit'); const resizer = $('wbResizer');
   const saved = lsGet(SPLIT_KEY, {});
   const applyDock = (dock) => { split.classList.toggle('dock-right', !!dock); resizer.setAttribute('aria-orientation', dock ? 'vertical' : 'horizontal'); };
+  const VIEWS = ['request', 'split', 'response'];
+  const applyView = (v) => {
+    const view = VIEWS.includes(v) ? v : 'split';
+    split.classList.toggle('view-req', view === 'request'); split.classList.toggle('view-res', view === 'response');
+    $('wbViewSeg')?.querySelectorAll('[data-view]').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    return view;
+  };
+  applyView(saved.view);
+  $('wbViewSeg')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]'); if (!b) return;
+    const view = applyView(b.dataset.view); lsSet(SPLIT_KEY, { ...lsGet(SPLIT_KEY, {}), view });
+    h.log?.debug?.('pane layout changed', { view });
+  });
   applyDock(saved.dock); if (saved.h) split.style.setProperty('--req-h', saved.h); if (saved.w) split.style.setProperty('--req-w', saved.w);
   $('apiLayoutToggle')?.addEventListener('click', () => { const dock = !split.classList.contains('dock-right'); applyDock(dock); lsSet(SPLIT_KEY, { ...lsGet(SPLIT_KEY, {}), dock }); $('apiMenu').open = false; });
   resizer?.addEventListener('pointerdown', (e) => {
