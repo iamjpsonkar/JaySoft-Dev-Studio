@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "JaySoft Dev Studio Bridge",
+  "version": "0.1.0",
+  "description": "Lets Dev Studio's API client send requests without CORS limits. Only active on the Dev Studio origins listed below.",
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://iamjpsonkar.github.io/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -2,6 +2,25 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-21 — UI overhaul + Postman-style API client (single branch)
+
+### Done
+- Plan: see D12-D15 in `DECISIONS.md`. Implemented in one branch on request ("go all in one") instead of one issue per phase, so this deviates from the one-issue-per-branch rule in `AGENTS.md`; the branch name is a placeholder to be renamed to the real `DST-<n>`.
+- UI: spacing tokens, compact tool headers, tighter app bar; API client rebuilt as a 3-zone workbench (rail, collections/history/env/cookies panel, request builder + resizable response pane, status bar); modal dialogs replace `prompt()`/`confirm()`.
+- Import: cURL (URL-bar paste + dialog), Postman v2.x, Postman environments, OpenAPI 3/Swagger 2 JSON; export Postman v2.1.
+- Collections: nested folders, drag-and-drop, per-node auth/variables/scripts, runner with data files.
+- Scripts: `pm.*` subset in a Worker; imported scripts disabled by default.
+- Transports: Direct, local agent, MV3 extension, custom proxy (D12).
+- Fixes found on the way: multipart `formdata` was sent urlencoded; send/code-gen logic was duplicated; header/param edits were not synced into the active tab; search icon overlapped placeholder; smoke test had hardcoded Linux paths.
+- Tests: 35 unit tests (Node 18 and 22) + extended Playwright smoke suite (layout, splitter, cURL paste, import, folders, scripts, runner, agent + extension transports, responsive).
+
+### Not done / unverified
+- IndexedDB migration, Digest/SigV4/PKCE auth, YAML OpenAPI, response Preview tab (see ROADMAP).
+- The extension and the agent against a real hosted (https) page were **not** exercised in a real browser here; the agent is covered by an automated Node test against a local server, the extension only by a protocol-level fake in the smoke test.
+
+### Next
+- Create the GitHub issue, rename the branch, open the PR; try the agent/extension from the GitHub Pages origin in Chrome, Firefox and Safari.
+
 ## 2026-12-19 — v0.1 scaffold, core tools, repo + Pages
 
 ### Done

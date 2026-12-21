@@ -8,14 +8,19 @@
 - Repo: `iamjpsonkar/JaySoft-Dev-Studio`
 - Live (GitHub Pages): https://iamjpsonkar.github.io/JaySoft-Dev-Studio/
 - Local run: open `index.html` or `python3 -m http.server 4174`
-- Stack: plain HTML + CSS + vanilla JS (ES module). No build step, no framework, no npm dependencies.
+- Stack: plain HTML + CSS + vanilla JS (native ES modules). No build step, no framework, no runtime npm dependencies.
 
 ## Repo structure
 ```
 .
 ├── AGENTS.md         # Mandatory issue branch/commit workflow (read first)
 ├── index.html        # UI shell: sidebar + tool sections
-├── app.js            # All tool logic + UI wiring (single module)
+├── app.js            # Tool logic + API client wiring (entry module, imports js/*)
+├── js/               # Pure/testable modules: curl, postman, openapi, import, build-request, exec, runner,
+│                     #   pm (script runtime), script-runner (Worker), transport, cookies, log; api-ui (dialogs/tree)
+├── agent/            # Local agent (Node) + Cloudflare Worker CORS proxy template
+├── extension/        # MV3 browser extension bridge (optional CORS transport)
+├── tests/            # unit/*.test.mjs (node --test) + smoke.mjs (Playwright)
 ├── studio.css        # Styles (light/dark theme, responsive)
 ├── icons/            # App icons
 ├── README.md         # User-facing overview
@@ -42,7 +47,7 @@
    - update `docs/FEATURES.md` and `docs/WORKLOG.md`
    - record any meaningful choice in `docs/DECISIONS.md`
    - move completed roadmap items / add new ones in `docs/ROADMAP.md`
-8. Verify by serving locally and smoke-testing in a browser.
+8. Verify with `npm run test:unit` and `npm run test:smoke` (and by serving locally: `python3 -m http.server 4174`).
 9. Open a pull request from `DST-<issue-no>` back to `main` after verification.
 
 ## Conventions

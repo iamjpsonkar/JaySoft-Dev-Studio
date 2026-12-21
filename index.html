@@ -571,38 +571,45 @@
           </div>
         </section>
 
-        <section class="tool" id="tool-api" hidden>
+        <section class="tool tool-wb" id="tool-api" hidden>
           <div class="tool-head">
             <div class="tool-title-wrap">
               <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2 7 4-14 2 7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
               <div>
                 <p class="eyebrow">Network</p>
                 <h1>API Client</h1>
-                <p class="muted">Build, send, and save HTTP requests. Runs in-browser; requests are subject to target CORS policy.</p>
+                <p class="muted">Build, send, and save HTTP requests. Import cURL, Postman and OpenAPI.</p>
               </div>
             </div>
           </div>
 
-          <div class="api-layout">
-            <div class="api-side">
+          <div class="api-layout" id="apiLayout">
+            <nav class="wb-rail" aria-label="API sections">
+              <button class="api-side-tab active" data-side-tab="collections" title="Collections"><svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>Collections</span></button>
+              <button class="api-side-tab" data-side-tab="history" title="History"><svg viewBox="0 0 24 24" fill="none" width="18" height="18"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>History</span></button>
+              <button class="api-side-tab" data-side-tab="env" title="Environments &amp; globals"><svg viewBox="0 0 24 24" fill="none" width="18" height="18"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16" stroke="currentColor" stroke-width="1.5"/></svg><span>Env</span></button>
+              <button class="api-side-tab" data-side-tab="cookies" title="Cookies"><svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M12 3a9 9 0 1 0 9 9 4 4 0 0 1-4-4 4 4 0 0 1-5-5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="14" cy="15" r="1" fill="currentColor"/></svg><span>Cookies</span></button>
+              <div class="wb-rail-spacer"></div>
+              <button class="api-side-tab" id="apiRailImport" title="Import (Ctrl/Cmd+I)"><svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Import</span></button>
+            </nav>
+
+            <aside class="api-side" id="apiSide">
               <div class="api-side-head">
-                <div class="api-side-tabs">
-                  <button class="api-side-tab active" data-side-tab="history">History</button>
-                  <button class="api-side-tab" data-side-tab="collections">Collections</button>
-                  <button class="api-side-tab" data-side-tab="env">Env</button>
-                </div>
+                <span class="api-side-title" id="apiSideTitle">Collections</span>
                 <button class="btn ghost-btn icon-btn" id="apiSideToggle" title="Hide panel">⟨</button>
               </div>
-              <div id="apiSide-history" class="api-side-panel">
+              <div id="apiSide-history" class="api-side-panel" hidden>
                 <div class="side-actions"><span class="muted small">Recent requests</span><button class="link-btn" id="apiHistoryClear">Clear</button></div>
                 <div id="apiHistoryList" class="side-list"></div>
               </div>
-              <div id="apiSide-collections" class="api-side-panel" hidden>
+              <div id="apiSide-collections" class="api-side-panel">
                 <div class="side-actions">
                   <button class="link-btn" id="apiNewCollection">+ Collection</button>
-                  <button class="link-btn" id="apiExportData">Export</button>
-                  <label class="link-btn" style="cursor:pointer">Import<input type="file" id="apiImportFile" accept="application/json" hidden></label>
+                  <button class="link-btn" id="apiImportBtn">Import</button>
+                  <button class="link-btn" id="apiExportData">Export all</button>
+                  <input type="file" id="apiImportFile" accept="application/json" hidden>
                 </div>
+                <input id="apiColSearch" class="field" type="search" placeholder="Filter requests..." aria-label="Filter requests" style="margin-top:8px;width:100%">
                 <div id="apiCollectionsList" class="side-list"></div>
               </div>
               <div id="apiSide-env" class="api-side-panel" hidden>
@@ -613,10 +620,11 @@
                 <div class="pane-label" style="margin-top:10px"><span>Variables</span><button class="link-btn" id="apiEnvAddVar">+ Add</button></div>
                 <div id="apiEnvVars" class="kv-editor"></div>
                 <div class="side-actions" style="margin-top:10px">
-                  <button class="btn ghost-btn" id="apiEnvSave">Save env</button>
-                  <button class="btn ghost-btn danger-hover" id="apiEnvDelete">Delete env</button>
+                  <button class="btn ghost-btn" id="apiEnvSave">Save</button>
+                  <button class="btn ghost-btn" id="apiEnvExport">Export</button>
+                  <button class="btn ghost-btn danger-hover" id="apiEnvDelete">Delete</button>
                 </div>
-                <p class="muted small" style="margin-top:10px">Use variables as <code>{{variable}}</code> in URL, headers, body, and auth.</p>
+                <p class="muted small" style="margin-top:10px">Use <code>{{variable}}</code> in URL, headers, body and auth. Dynamic: <code>{{$guid}}</code>, <code>{{$timestamp}}</code>, <code>{{$randomInt}}</code>. Pick <b>Globals</b> in the list to edit global variables.</p>
                 <div class="pane-label" style="margin-top:12px"><span>Privacy / storage</span></div>
                 <label class="check small"><input type="checkbox" id="apiStoreSecrets"> Store/export raw secrets (opt-in)</label>
                 <p class="muted small" style="margin:8px 0 0">History, saved requests, and exports redact auth secrets and sensitive headers by default. Data stays in this browser's localStorage.</p>
@@ -624,7 +632,12 @@
                   <button class="btn ghost-btn danger-hover" id="apiClearSecrets">Clear API data</button>
                 </div>
               </div>
-            </div>
+              <div id="apiSide-cookies" class="api-side-panel" hidden>
+                <div class="side-actions"><span class="muted small">Cookie jar</span><button class="link-btn" id="apiCookiesClear">Clear all</button></div>
+                <p class="muted small" style="margin:6px 0 0">Filled only when sending through the <b>Local agent</b> (browsers hide Set-Cookie and forbid the Cookie header).</p>
+                <div id="apiCookiesList" class="side-list"></div>
+              </div>
+            </aside>
 
             <div class="tool-card api-main">
               <div class="req-tabs-bar">
@@ -634,113 +647,197 @@
               <div class="api-request-bar">
                 <input id="apiReqName" class="field api-req-name" placeholder="Request name (optional)">
                 <select id="apiEnvActive" class="field" style="width:auto;max-width:180px" title="Active environment"></select>
-                <button class="btn ghost-btn" id="apiSaveReq">Save</button>
-                <button class="btn ghost-btn" id="apiDupReq">Duplicate</button>
+                <button class="btn ghost-btn" id="apiSaveReq" title="Save to collection">Save</button>
+                <details class="menu" id="apiMenu">
+                  <summary class="btn ghost-btn icon-btn" aria-label="More actions" title="More">⋯</summary>
+                  <div class="menu-pop">
+                    <button class="menu-item" id="apiDupReq">Duplicate request</button>
+                    <label class="menu-row">Code language
+                      <select id="apiCodeLang" class="field compact-select" title="Code snippet language">
+                        <option value="curl">cURL</option>
+                        <option value="fetch">JS fetch</option>
+                        <option value="python">Python</option>
+                      </select>
+                    </label>
+                    <button class="menu-item" id="apiCodeBtn">Generate code</button>
+                    <button class="menu-item" id="apiImportMenu">Import cURL / Postman / OpenAPI…</button>
+                    <button class="menu-item" id="apiLayoutToggle">Response: dock right/bottom</button>
+                    <button class="menu-item danger" id="apiClear">Clear request</button>
+                  </div>
+                </details>
               </div>
-              <div class="tool-actions">
-                <select id="apiMethod" class="field mono" style="width:120px">
+              <div class="req-line">
+                <select id="apiMethod" class="field mono method-select">
                   <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
                 </select>
-                <input id="apiUrl" class="field mono" style="flex:1;min-width:220px" placeholder="https://api.example.com/v1/{{resource}}">
+                <input id="apiUrl" class="field mono url-input" placeholder="https://api.example.com/v1/{{resource}}  (or paste a cURL command)">
                 <button class="btn primary" id="apiSend">Send</button>
                 <button class="btn ghost-btn danger-hover" id="apiCancel" disabled>Cancel</button>
-                <select id="apiCodeLang" class="field" style="width:auto" title="Code snippet">
-                  <option value="curl">cURL</option>
-                  <option value="fetch">JS fetch</option>
-                  <option value="python">Python</option>
-                </select>
-                <button class="btn ghost-btn" id="apiCodeBtn">Code</button>
-                <button class="btn ghost-btn danger-hover" id="apiClear">Clear</button>
               </div>
 
-              <div class="api-tabs">
-                <button class="api-tab active" data-api-tab="params">Params <span class="tab-count" id="count-params"></span></button>
-                <button class="api-tab" data-api-tab="headers">Headers <span class="tab-count" id="count-headers"></span></button>
-                <button class="api-tab" data-api-tab="body">Body</button>
-                <button class="api-tab" data-api-tab="auth">Auth</button>
-                <button class="api-tab" data-api-tab="tests">Tests</button>
-                <button class="api-tab" data-api-tab="settings">Settings</button>
-              </div>
-              <div class="api-panel" id="apiPanel-params">
-                <div class="pane-label"><span>Query Params</span><button class="link-btn" id="apiAddParam">+ Add row</button></div>
-                <div id="apiParams" class="kv-editor"></div>
-              </div>
-              <div class="api-panel" id="apiPanel-headers" hidden>
-                <div class="pane-label"><span>Headers</span><button class="link-btn" id="apiAddHeader">+ Add row</button></div>
-                <div id="apiHeaders" class="kv-editor"></div>
-              </div>
-              <div class="api-panel" id="apiPanel-body" hidden>
-                <div class="pane-label"><span>Body</span>
-                  <select id="apiBodyType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
-                    <option value="none">None</option>
-                    <option value="json" selected>JSON</option>
-                    <option value="text">Raw text</option>
-                    <option value="form">x-www-form-urlencoded</option>
-                    <option value="formdata">Form data</option>
-                  </select>
+              <div class="wb-split" id="wbSplit">
+                <div class="wb-req" id="wbReq">
+                  <div class="api-tabs">
+                    <button class="api-tab active" data-api-tab="params">Params <span class="tab-count" id="count-params"></span></button>
+                    <button class="api-tab" data-api-tab="auth">Auth</button>
+                    <button class="api-tab" data-api-tab="headers">Headers <span class="tab-count" id="count-headers"></span></button>
+                    <button class="api-tab" data-api-tab="body">Body</button>
+                    <button class="api-tab" data-api-tab="pre">Pre-request <span class="tab-count" id="count-pre"></span></button>
+                    <button class="api-tab" data-api-tab="tests">Tests <span class="tab-count" id="count-tests"></span></button>
+                    <button class="api-tab" data-api-tab="settings">Settings</button>
+                  </div>
+                  <div class="api-panel" id="apiPanel-params">
+                    <div class="pane-label"><span>Query Params</span><button class="link-btn" id="apiAddParam">+ Add row</button></div>
+                    <div id="apiParams" class="kv-editor"></div>
+                  </div>
+                  <div class="api-panel" id="apiPanel-auth" hidden>
+                    <div class="pane-label"><span>Authorization</span>
+                      <select id="apiAuthType" class="field compact-select">
+                        <option value="none">None</option>
+                        <option value="inherit">Inherit from collection/folder</option>
+                        <option value="bearer">Bearer token</option>
+                        <option value="basic">Basic auth</option>
+                        <option value="apikey">API key</option>
+                        <option value="oauth2">OAuth 2.0</option>
+                      </select>
+                    </div>
+                    <div id="apiAuthFields" class="auth-fields"></div>
+                  </div>
+                  <div class="api-panel" id="apiPanel-headers" hidden>
+                    <div class="pane-label"><span>Headers</span><button class="link-btn" id="apiAddHeader">+ Add row</button></div>
+                    <div id="apiHeaders" class="kv-editor"></div>
+                  </div>
+                  <div class="api-panel" id="apiPanel-body" hidden>
+                    <div class="pane-label"><span>Body</span>
+                      <select id="apiBodyType" class="field compact-select">
+                        <option value="none">None</option>
+                        <option value="json" selected>JSON</option>
+                        <option value="text">Raw text</option>
+                        <option value="form">x-www-form-urlencoded</option>
+                        <option value="formdata">Form data (multipart)</option>
+                        <option value="graphql">GraphQL</option>
+                        <option value="binary">Binary file</option>
+                      </select>
+                    </div>
+                    <textarea id="apiBody" class="editor small" spellcheck="false" placeholder='{"name":"value"}'></textarea>
+                    <div id="apiGqlWrap" hidden>
+                      <div class="pane-label" style="margin-top:8px"><span>GraphQL variables (JSON)</span></div>
+                      <textarea id="apiGqlVars" class="editor small" spellcheck="false" placeholder='{"id": 1}'></textarea>
+                    </div>
+                    <div id="apiFormDataWrap" hidden>
+                      <div class="pane-label"><span>Form fields</span><button class="link-btn" id="apiAddFormData">+ Add row</button></div>
+                      <div id="apiFormData" class="kv-editor"></div>
+                    </div>
+                    <div id="apiBinaryWrap" hidden>
+                      <input type="file" id="apiBinaryFile" class="field">
+                      <p class="muted small" style="margin-top:6px">The file is kept in memory only and is not saved.</p>
+                    </div>
+                  </div>
+                  <div class="api-panel" id="apiPanel-pre" hidden>
+                    <div class="pane-label"><span>Pre-request script (JavaScript, <code>pm.*</code>)</span>
+                      <label class="check small"><input type="checkbox" id="apiScriptsEnabled" checked> Scripts enabled</label></div>
+                    <div class="note warn" id="apiScriptBanner" hidden>Scripts in this request were imported and are <b>disabled</b>. Review them, then tick “Scripts enabled”. They run in a sandboxed worker, which reduces but does not guarantee isolation.</div>
+                    <textarea id="apiPreScript" class="editor small mono" spellcheck="false" placeholder="pm.environment.set('ts', Date.now());"></textarea>
+                  </div>
+                  <div class="api-panel" id="apiPanel-tests" hidden>
+                    <div class="pane-label"><span>Test script (JavaScript, <code>pm.*</code>)</span></div>
+                    <textarea id="apiTestScript" class="editor small mono" spellcheck="false" placeholder="pm.test('status is 200', () => pm.response.to.have.status(200));"></textarea>
+                    <div class="pane-label" style="margin-top:12px"><span>Simple tests (no code)</span><button class="link-btn" id="apiAddTest">+ Add test</button></div>
+                    <div id="apiTests" class="tests-list"></div>
+                    <div class="tool-actions" style="margin-top:10px">
+                      <button class="btn" id="apiRunTests">Re-run simple tests</button>
+                      <span class="meta" id="apiTestsMeta"></span>
+                    </div>
+                  </div>
+                  <div class="api-panel" id="apiPanel-settings" hidden>
+                    <div class="settings-grid">
+                      <label class="check"><span>Timeout (ms)</span><input id="apiTimeout" class="field" type="number" min="0" value="30000" style="width:120px"></label>
+                      <label class="check"><input type="checkbox" id="apiFollowRedirects" checked> Follow redirects (agent/proxy; the browser decides on Direct)</label>
+                      <div class="pane-label" style="margin-top:6px"><span>Transport (applies to every request)</span></div>
+                      <label class="check"><span>Send via</span>
+                        <select id="apiTransportMode" class="field compact-select">
+                          <option value="direct">Direct (browser fetch, CORS applies)</option>
+                          <option value="agent">Local agent (no CORS)</option>
+                          <option value="extension">Browser extension (no CORS, no Node)</option>
+                          <option value="proxy">Custom proxy URL</option>
+                        </select></label>
+                      <div id="apiTransportAgent" hidden class="settings-grid">
+                        <input id="apiAgentUrl" class="field mono" placeholder="http://127.0.0.1:7878">
+                        <input id="apiAgentToken" class="field mono" type="password" placeholder="Agent token (printed when the agent starts)" autocomplete="off">
+                        <label class="check"><input type="checkbox" id="apiInsecure"> Skip TLS verification (agent only)</label>
+                        <div class="tool-actions" style="margin:0"><button class="btn" id="apiTransportTest">Test connection</button><span class="meta" id="apiTransportMeta"></span></div>
+                        <p class="muted small" style="margin:0">Run <code>node agent/dev-studio-agent.mjs</code> on your machine. The agent only accepts allow-listed origins and requires the token.</p>
+                      </div>
+                      <div id="apiTransportExt" hidden class="settings-grid">
+                        <div class="tool-actions" style="margin:0"><button class="btn" id="apiExtTest">Check extension</button><span class="meta" id="apiExtMeta"></span></div>
+                        <p class="muted small" style="margin:0">Load <code>extension/</code> as an unpacked extension (chrome://extensions → Developer mode). It cannot override Cookie/Origin/User-Agent headers or read Set-Cookie, and always follows redirects.</p>
+                      </div>
+                      <div id="apiTransportProxy" hidden class="settings-grid">
+                        <input id="apiProxyUrl" class="field mono" placeholder="https://your-worker.example.workers.dev/">
+                        <p class="muted small" style="margin:0"><b>Request data passes through this proxy.</b> Only use one you control (template: <code>agent/cors-worker.js</code>).</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <textarea id="apiBody" class="editor small" spellcheck="false" placeholder='{"name":"value"}'></textarea>
-                <div id="apiFormDataWrap" hidden>
-                  <div class="pane-label"><span>Form fields</span><button class="link-btn" id="apiAddFormData">+ Add row</button></div>
-                  <div id="apiFormData" class="kv-editor"></div>
-                </div>
-              </div>
-              <div class="api-panel" id="apiPanel-auth" hidden>
-                <div class="pane-label"><span>Authorization</span>
-                  <select id="apiAuthType" class="field" style="width:auto;padding:4px 8px;font-size:12px">
-                    <option value="none">None</option>
-                    <option value="bearer">Bearer token</option>
-                    <option value="basic">Basic auth</option>
-                    <option value="apikey">API key</option>
-                  </select>
-                </div>
-                <div id="apiAuthFields" class="auth-fields"></div>
-              </div>
-              <div class="api-panel" id="apiPanel-tests" hidden>
-                <div class="pane-label"><span>Simple Tests</span><button class="link-btn" id="apiAddTest">+ Add test</button></div>
-                <div id="apiTests" class="tests-list"></div>
-                <div class="tool-actions" style="margin-top:12px">
-                  <button class="btn" id="apiRunTests">Run tests</button>
-                  <span class="meta" id="apiTestsMeta"></span>
-                </div>
-                <div id="apiTestsResults" class="tests-results"></div>
-              </div>
-              <div class="api-panel" id="apiPanel-settings" hidden>
-                <div class="settings-grid">
-                  <label class="check"><span>Timeout (ms)</span><input id="apiTimeout" class="field" type="number" min="0" value="30000" style="width:120px"></label>
-                  <label class="check"><input type="checkbox" id="apiFollowRedirects" checked disabled> Follow redirects (browser-controlled)</label>
-                  <p class="muted small" style="margin:0">Browser fetch enforces CORS and some forbidden headers. Use a CORS-enabled API or local proxy for restricted endpoints.</p>
-                </div>
-              </div>
 
-              <div class="response-head">
-                <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta" aria-live="polite">No request sent</span></div>
-                <div class="actions-spacer"></div>
-                <button class="btn ghost-btn" id="apiResViewToggle" hidden>Raw</button>
-                <button class="btn ghost-btn" id="apiCopyRes">Copy body</button>
-                <button class="btn ghost-btn" id="apiDownloadRes">Download</button>
-              </div>
-              <div class="api-response-meta" id="apiResMeta"></div>
-              <div class="api-tabs" style="margin-top:10px;">
-                <button class="api-tab active" data-res-tab="body">Body</button>
-                <button class="api-tab" data-res-tab="headers">Headers</button>
-              </div>
-              <div id="apiResBodyWrap">
-                <div class="pane-label"><span>Body</span><input id="apiResFilter" class="field" style="max-width:260px" placeholder="Filter response..."></div>
-                <div id="apiResBodyNote" class="meta" aria-live="polite"></div>
-                <pre id="apiResBody" class="editor out-pre" aria-live="polite">Send a request to see the response.</pre>
-                <div class="api-body-actions"><button class="link-btn" id="apiBodyShowMore" hidden>Show more</button></div>
-              </div>
-              <div id="apiResHeadersWrap" hidden>
-                <pre id="apiResHeaders" class="editor out-pre" aria-live="polite"></pre>
+                <div class="wb-resizer" id="wbResizer" role="separator" aria-orientation="horizontal" title="Drag to resize"></div>
+
+                <div class="wb-res" id="wbRes">
+                  <div class="response-head">
+                    <div class="pane-label" style="margin:0"><span>Response</span><span class="pane-hint" id="apiStatusMeta" aria-live="polite">No request sent</span></div>
+                    <div class="actions-spacer"></div>
+                    <button class="btn ghost-btn" id="apiResViewToggle" hidden>Raw</button>
+                    <button class="btn ghost-btn" id="apiCopyRes">Copy body</button>
+                    <button class="btn ghost-btn" id="apiDownloadRes">Download</button>
+                  </div>
+                  <div class="api-response-meta" id="apiResMeta"></div>
+                  <div class="api-tabs res-tabs">
+                    <button class="api-tab active" data-res-tab="body">Body</button>
+                    <button class="api-tab" data-res-tab="headers">Headers</button>
+                    <button class="api-tab" data-res-tab="cookies">Cookies</button>
+                    <button class="api-tab" data-res-tab="tests">Test results <span class="tab-count" id="count-restests"></span></button>
+                    <button class="api-tab" data-res-tab="console">Console <span class="tab-count" id="count-console"></span></button>
+                  </div>
+                  <div id="apiResBodyWrap">
+                    <div class="pane-label"><span>Body</span><input id="apiResFilter" class="field" style="max-width:260px" placeholder="Filter response..."></div>
+                    <div id="apiResBodyNote" class="meta" aria-live="polite"></div>
+                    <pre id="apiResBody" class="editor out-pre" aria-live="polite">Send a request to see the response.</pre>
+                    <div class="api-body-actions"><button class="link-btn" id="apiBodyShowMore" hidden>Show more</button></div>
+                  </div>
+                  <div id="apiResHeadersWrap" hidden>
+                    <pre id="apiResHeaders" class="editor out-pre" aria-live="polite"></pre>
+                  </div>
+                  <div id="apiResCookiesWrap" hidden>
+                    <pre id="apiResCookies" class="editor out-pre">No cookies in this response.</pre>
+                  </div>
+                  <div id="apiResTestsWrap" hidden>
+                    <div id="apiTestsResults" class="tests-results"></div>
+                  </div>
+                  <div id="apiResConsoleWrap" hidden>
+                    <pre id="apiConsole" class="editor out-pre">No console output.</pre>
+                  </div>
+                </div>
               </div>
             </div>
+          </div>
+          <div class="wb-status" id="wbStatus">
+            <button class="status-pill" id="apiTransportPill" title="Change transport">Transport: Direct</button>
+            <span class="status-pill plain" id="apiStatusEnv">Env: Default</span>
+            <span class="wb-status-spacer"></span>
+            <button class="status-pill" id="apiRunnerBtn" title="Run a collection">▶ Runner</button>
           </div>
         </section>
       </main>
     </div>
   </div>
   <div class="overlay" id="overlay" hidden></div>
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head"><h3 id="modalTitle"></h3><button class="btn ghost-btn icon-btn" id="modalClose" aria-label="Close">✕</button></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
   <div id="toast" class="toast" hidden></div>
   <script type="module" src="app.js"></script>
 </body>

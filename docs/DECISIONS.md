@@ -2,6 +2,30 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-21 — Postman-style API client
+
+### D12: CORS is handled by pluggable transports, not by the page
+- **Decision:** `js/transport.js` exposes one `send(resolvedRequest)` contract with four backends: Direct (fetch), Local agent (`agent/dev-studio-agent.mjs`), Browser extension (`extension/`), Custom proxy (`agent/cors-worker.js`). The agent and proxy share one `/send` JSON envelope; the extension relays the same envelope via `postMessage`.
+- **Why:** The app is hosted on GitHub Pages; a web page cannot bypass CORS, set forbidden headers or read `Set-Cookie`. Postman solves this with a desktop agent, so a local agent keeps the "data never leaves your machine" promise.
+- **Consequence:** Direct stays the default. The agent binds to `127.0.0.1`, requires a token (kept in `sessionStorage`), validates `Host` and an origin allow-list. No default public proxy is shipped; a custom proxy is opt-in and documented as a data-leaves-the-browser path. Browser behaviour for https pages calling `127.0.0.1` (local-network-access prompts, Safari) is **unverified**; check per browser.
+
+### D13: One request model + one resolver; importers are pure modules
+- **Decision:** Stored requests stay a flat object (backward compatible with saved data). `js/build-request.js` is the single place that resolves variables/auth/body; Send, Code, Runner and `pm.sendRequest` all use it via `js/exec.js`. cURL/Postman/OpenAPI importers (`js/curl.js`, `js/postman.js`, `js/openapi.js`) are DOM-free and unit-tested in Node.
+- **Why:** The old code had two diverging copies of the build logic and untestable parsing inside the UI.
+- **Consequence:** Collections became a tree (folders have `type: 'folder'`); legacy flat collections are normalized lazily (ids added). Saved data still lives in `localStorage` (IndexedDB migration is deferred, see ROADMAP).
+
+### D14: Scripts run in a throw-away Worker; imported scripts are disabled
+- **Decision:** `pm.*` scripts execute in a Blob Worker with network/storage globals shadowed, a timeout and host-mediated `pm.sendRequest`. Scripts from Postman imports are stored with `enabled: false`.
+- **Why:** Imported collections are untrusted code. A Worker has no DOM/storage access, but isolation is best-effort, not a security boundary.
+- **Consequence:** Docs state the limits explicitly. The `pm` runtime is one self-contained function (`js/pm.js`) so it can be inlined into the Worker and unit-tested in Node.
+
+### D15: Native ES modules, still no build step
+- **Decision:** New logic lives in `js/*.js` imported by `app.js` (D1's "split when it grows"). Pages serves them as-is.
+- **Consequence:** Opening `index.html` via `file://` does not work (module scripts); use a local server. This was already true for `type="module"` but is now more visible.
+
+### D3 update
+- D3's "no storage beyond theme" and "no network calls" were superseded by D8-D11 (API client). Current rule: tool utilities make no network calls; the API client only talks to URLs the user sends to, via the chosen transport.
+
 ## 2026-12-19 — Initial project scaffold
 
 ### D1: Static site, no framework/build

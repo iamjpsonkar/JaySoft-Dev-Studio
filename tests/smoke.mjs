@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,8 +10,8 @@ const root = normalize(join(__dirname, '..'));
 async function loadPlaywright() {
   const tries = [
     process.env.PLAYWRIGHT_MODULE,
-    '/home/iamjpsonkar/.hermes/hermes-agent/node_modules/playwright/index.mjs',
     'playwright',
+    '/home/iamjpsonkar/.hermes/hermes-agent/node_modules/playwright/index.mjs',
   ].filter(Boolean);
   let last;
   for (const t of tries) {
@@ -57,9 +58,13 @@ async function waitFor(fn, msg, timeout=4000) {
 
 async function main() {
   const { chromium } = await loadPlaywright();
-  const executablePath = process.env.CHROME_PATH || '/home/iamjpsonkar/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell';
+  // CHROME_PATH wins; otherwise use a locally installed Chrome/Chromium if present, else Playwright's bundled browser.
+  const executablePath = process.env.CHROME_PATH || [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  ].find((p) => existsSync(p));
   const { server, base } = await startServer();
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), headless: true, args: ['--no-sandbox'] });
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
@@ -73,6 +78,11 @@ async function main() {
       window.__mockApi.lastRequest = { url: String(url), method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body };
       const mode = window.__mockApi.mode;
       await new Promise(r => setTimeout(r, 20));
+      if (String(url).endsWith('/send')) {
+        const spec = JSON.parse(opts.body || '{}');
+        window.__mockApi.lastAgentSpec = spec;
+        return new Response(JSON.stringify({ status: 201, statusText: 'Created', headers: [['content-type','application/json'],['x-agent','1']], bodyBase64: btoa('{"via":"agent"}'), ms: 7, setCookies: ['sid=abc; Path=/'] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       if (opts.signal?.aborted) { const e = new Error('Aborted'); e.name='AbortError'; throw e; }
       if (mode === 'network') throw new TypeError('Failed to fetch');
       if (mode === 'timeout') return await new Promise((_, rej) => { opts.signal?.addEventListener('abort', () => { const e=new Error('Aborted'); e.name='AbortError'; rej(e); }, {once:true}); });
@@ -245,6 +255,151 @@ async function main() {
   await waitFor(async() => await page.isEnabled('#apiCancel'), 'cancel enabled');
   await page.click('#apiCancel');
   await waitFor(async() => /Canceled/i.test(await text('#apiStatusMeta')), 'api canceled');
+
+
+  // ---------- API workbench: layout ----------
+  await page.click('[data-tool="api"]');
+  await page.evaluate(() => { window.__mockApi.mode = 'ok'; });
+  const box = async (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }; }, sel);
+  const reqBox = await box('#wbReq'); const resBox = await box('#wbRes');
+  assert(resBox.top >= reqBox.bottom - 1, 'response pane is docked below the request pane');
+  const rh = reqBox.height;
+  const rz = await box('#wbResizer');
+  await page.mouse.move((rz.left + rz.right) / 2, (rz.top + rz.bottom) / 2);
+  await page.mouse.down(); await page.mouse.move((rz.left + rz.right) / 2, rz.top + 120, { steps: 5 }); await page.mouse.up();
+  assert(Math.abs((await box('#wbReq')).height - rh) > 40, 'splitter drag resizes the request pane');
+  await page.click('#apiMenu summary'); await page.click('#apiLayoutToggle');
+  assert(await page.evaluate(() => document.querySelector('#wbSplit').classList.contains('dock-right')), 'dock right toggle');
+  await page.click('#apiMenu summary'); await page.click('#apiLayoutToggle');
+
+  // ---------- cURL paste into the URL bar ----------
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData('text', "curl -X POST 'https://api.example.test/items?x=1' \\\n  -H 'Content-Type: application/json' -H 'X-Trace: t1' \\\n  -H 'Authorization: Bearer tok123' \\\n  -d '{\"name\":\"demo\"}'");
+    document.getElementById('apiUrl').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  assert(await val('#apiMethod') === 'POST', 'curl paste sets method');
+  assert(await val('#apiUrl') === 'https://api.example.test/items', 'curl paste sets url without query');
+  assert(await val('#apiBody') === '{"name":"demo"}', 'curl paste sets body');
+  assert(await val('#apiAuthType') === 'bearer' && await val('#apiToken') === 'tok123', 'curl paste moves bearer token to Auth');
+  assert((await page.locator('#apiParams input[placeholder="Key"]').first().inputValue()) === 'x', 'curl paste sets query params');
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiStatusMeta')).includes('200'), 'send after curl import');
+  const sent = await page.evaluate(() => window.__mockApi.lastRequest);
+  assert(sent.url === 'https://api.example.test/items?x=1' && sent.method === 'POST' && sent.headers.Authorization === 'Bearer tok123' && sent.headers['X-Trace'] === 't1', 'imported curl request is sent faithfully');
+
+  // ---------- import dialog: Postman collection with folder + disabled script ----------
+  const pmCol = { info: { name: 'Demo API', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, variable: [{ key: 'base', value: 'https://api.example.test' }],
+    item: [{ name: 'Users', item: [{ name: 'List users', event: [{ listen: 'test', script: { exec: ["pm.test('has ok', () => pm.expect(pm.response.json().ok).to.equal(true));"] } }], request: { method: 'GET', url: '{{base}}/users' } }] }, { name: 'Ping', request: { method: 'GET', url: '{{base}}/ping' } }] };
+  await page.click('#apiRailImport');
+  await page.fill('#impText', JSON.stringify(pmCol));
+  await waitFor(async () => (await text('#impPreview')).includes('Postman collection'), 'import detects postman');
+  await page.click('#impGo');
+  await waitFor(async () => (await text('#modalBody')).includes('Imported collection'), 'import result view (with script warning) is shown');
+  assert((await text('#modalBody')).includes('DISABLED'), 'import warns that scripts were imported disabled');
+  await page.click('#modal .btn.primary');
+  await waitFor(async () => !(await page.isVisible('#modal')), 'import dialog closed');
+  await waitFor(async () => (await page.locator('.tree-node[data-kind="col"]', { hasText: 'Demo API' }).count()) > 0, 'collection appears in tree');
+  await waitFor(async () => (await page.locator('.tree-node', { hasText: 'Users' }).count()) > 0, 'folder rendered');
+  assert((await page.locator('.tree-node[data-kind="folder"]', { hasText: 'Users' }).count()) === 1, 'folder node');
+
+  // new folder through the modal (no prompt())
+  await page.hover('.tree-node[data-kind="col"]:has-text("Demo API")');
+  await page.click('.tree-node[data-kind="col"]:has-text("Demo API") [data-act="addfolder"]');
+  await page.fill('#askInput', 'Admin');
+  await page.click('#modal .btn.primary');
+  await waitFor(async () => (await page.locator('.tree-node[data-kind="folder"]', { hasText: 'Admin' }).count()) === 1, 'new folder created');
+
+  // ---------- collection variables + scripts (imported scripts are disabled until enabled) ----------
+  await page.click('.tree-node[data-kind="req"]:has-text("List users")');
+  await waitFor(async () => (await val('#apiUrl')) === '{{base}}/users', 'saved request opens in tab');
+  await page.click('[data-api-tab="tests"]');
+  await page.click('[data-api-tab="pre"]');
+  assert(await page.isVisible('#apiScriptBanner'), 'imported scripts banner is shown');
+  assert(!(await page.isChecked('#apiScriptsEnabled')), 'imported scripts start disabled');
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiStatusMeta')).includes('200'), 'collection request uses collection variable {{base}}');
+  assert((await page.evaluate(() => window.__mockApi.lastRequest.url)) === 'https://api.example.test/users', 'collection var resolved');
+  await page.click('[data-res-tab="tests"]');
+  assert(!(await text('#apiTestsResults')).includes('has ok'), 'disabled script does not run');
+  await page.check('#apiScriptsEnabled');
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiTestsResults')).includes('PASS — has ok'), 'enabled script test passes');
+  await page.click('#apiSaveReq'); // persist the enabled script back into the collection item
+  await waitFor(async () => (await text('#toast')).includes('Request updated'), 'save updates the bound collection item in place');
+
+  // handwritten pre-request + test scripts via a worker, incl. env var set by pre-request
+  await page.click('#apiNewTab');
+  await page.fill('#apiUrl', 'https://api.example.test/scripted?t={{stamp}}');
+  await page.click('[data-api-tab="pre"]');
+  await page.fill('#apiPreScript', "pm.environment.set('stamp', 'S1'); pm.request.headers.add({key:'X-From-Script', value:'yes'}); console.log('pre ran');");
+  await page.click('[data-api-tab="tests"]');
+  await page.fill('#apiTestScript', "pm.test('status 200', () => pm.response.to.have.status(200)); pm.test('deliberate failure', () => pm.expect(1).to.equal(2));");
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiTestsResults')).includes('FAIL — deliberate failure'), 'failing script test is reported');
+  assert((await text('#apiTestsResults')).includes('PASS — status 200'), 'passing script test is reported');
+  const scripted = await page.evaluate(() => window.__mockApi.lastRequest);
+  assert(scripted.url === 'https://api.example.test/scripted?t=S1' && scripted.headers['X-From-Script'] === 'yes', 'pre-request script sets variables and headers');
+  await page.click('[data-res-tab="console"]');
+  assert((await text('#apiConsole')).includes('pre ran'), 'console output captured');
+
+  // ---------- collection runner ----------
+  await page.click('#apiRunnerBtn');
+  await page.selectOption('#rnTarget', { label: 'Demo API' });
+  await page.click('#rnRun');
+  await waitFor(async () => (await page.locator('#rnRows tr').count()) === 2, 'runner ran both requests');
+  await waitFor(async () => (await text('#rnSummary')).includes('2 request(s)'), 'runner summary');
+  assert((await text('#rnSummary')).includes('1/1 tests passed'), 'runner counts passing script tests: ' + await text('#rnSummary'));
+  await page.click('#modalClose');
+
+  // ---------- transport: local agent envelope, cookies, forbidden-header hint ----------
+  await page.click('#apiNewTab');
+  await page.fill('#apiUrl', 'https://api.example.test/via-agent');
+  await page.click('[data-api-tab="settings"]');
+  await page.selectOption('#apiTransportMode', 'agent');
+  await page.fill('#apiAgentToken', 'tkn');
+  await page.dispatchEvent('#apiAgentToken', 'change');
+  assert((await text('#apiTransportPill')).includes('Local agent'), 'transport pill reflects mode');
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiStatusMeta')).includes('201'), 'agent transport response');
+  const spec = await page.evaluate(() => window.__mockApi.lastAgentSpec);
+  assert(spec.url === 'https://api.example.test/via-agent' && spec.method === 'GET', 'agent envelope carries the resolved request');
+  assert((await text('#apiResMeta')).includes('via agent'), 'response shows transport');
+  await page.click('[data-side-tab="cookies"]');
+  assert((await text('#apiCookiesList')).includes('sid=abc'), 'cookie jar stores Set-Cookie from the agent');
+  // extension bridge (page side of the protocol, with a fake content script)
+  await page.evaluate(() => {
+    window.addEventListener('message', (ev) => {
+      const m = ev.data;
+      if (ev.source !== window || !m || m.source !== 'devstudio-page') return;
+      if (m.type === 'ping') window.postMessage({ source: 'devstudio-bridge', id: m.id, ok: true, version: '9.9.9' }, location.origin);
+      else { window.__bridgeSpec = m.spec; window.postMessage({ source: 'devstudio-bridge', id: m.id, ok: true, status: 202, statusText: 'Accepted', headers: [['content-type', 'text/plain']], bodyBase64: btoa('bridged'), ms: 3 }, location.origin); }
+    });
+  });
+  await page.selectOption('#apiTransportMode', 'extension');
+  await page.dispatchEvent('#apiTransportMode', 'change');
+  await page.click('#apiExtTest');
+  await waitFor(async () => (await text('#apiExtMeta')).includes('v9.9.9'), 'extension ping');
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiStatusMeta')).includes('202'), 'extension transport response');
+  assert((await page.evaluate(() => window.__bridgeSpec.url)) === 'https://api.example.test/via-agent', 'extension receives resolved request');
+  assert((await text('#apiResBody')).includes('bridged'), 'extension response body');
+  await page.selectOption('#apiTransportMode', 'direct');
+  await page.dispatchEvent('#apiTransportMode', 'change');
+
+  // ---------- code generation + request save/update ----------
+  await page.click('[data-side-tab="collections"]');
+  await page.click('#apiMenu summary');
+  await page.selectOption('#apiCodeLang', 'curl');
+  await page.click('#apiCodeBtn');
+  assert((await text('#apiResBody')).startsWith("curl -X GET 'https://api.example.test/via-agent'"), 'curl snippet');
+
+  // ---------- responsive: workbench collapses to a single column on small screens ----------
+  await page.setViewportSize({ width: 700, height: 900 });
+  assert(!(await page.isVisible('#wbResizer')), 'splitter hidden on narrow screens');
+  const cols = await page.evaluate(() => getComputedStyle(document.querySelector('#apiLayout')).gridTemplateColumns.split(' ').length);
+  assert(cols === 1, 'single column layout on narrow screens');
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   if (pageErrors.length) throw new Error('Page errors:\n' + pageErrors.join('\n'));
   await browser.close();
