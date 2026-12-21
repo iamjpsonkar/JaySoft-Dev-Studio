@@ -8,6 +8,7 @@ import { runScript } from './js/script-runner.js';
 import { createJar } from './js/cookies.js';
 import { getTransport, loadTransportSettings, saveTransportSettings, failureHint, detectAgent, isOpaqueNetworkError } from './js/transport.js';
 import { initApiUi } from './js/api-ui.js';
+import { initClipUi } from './js/clip-ui.js';
 
 (() => {
   const apiLog = createLogger('api');
@@ -1939,6 +1940,7 @@ import { initApiUi } from './js/api-ui.js';
   renderHistory();
   renderCollections();
   apiUi.renderCookies();
+  initClipUi({ $, $$, toast, copyText });
 
   // ---------- init ----------
   const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'home';

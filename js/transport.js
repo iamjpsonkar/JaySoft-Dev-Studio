@@ -7,20 +7,23 @@ const log = createLogger('transport');
 export const TRANSPORT_KEY = 'devstudio.api.transport';
 // Default: the project's Cloudflare Worker proxy (agent/cors-worker.js). It cannot reach private/internal hosts or localhost APIs; switch to the local agent for those.
 export const DEFAULT_PROXY_URL = 'https://dev-studio-proxy.iamjpsonkar.workers.dev/';
-export const DEFAULT_TRANSPORT = { mode: 'proxy', agentUrl: 'http://127.0.0.1:7878', agentToken: '', proxyUrl: DEFAULT_PROXY_URL, insecure: false };
+export const DEFAULT_TRANSPORT = { mode: 'proxy', agentUrl: 'http://127.0.0.1:7878', agentToken: '', proxyUrl: DEFAULT_PROXY_URL, proxyToken: '', insecure: false };
 
 const TOKEN_KEY = 'devstudio.api.agentToken';
+const PROXY_TOKEN_KEY = 'devstudio.api.proxyToken';
 export function loadTransportSettings() {
   let s = { ...DEFAULT_TRANSPORT };
   try { s = { ...s, ...(JSON.parse(localStorage.getItem(TRANSPORT_KEY) || '{}')) }; } catch { /* defaults */ }
   try { s.agentToken = sessionStorage.getItem(TOKEN_KEY) || ''; } catch { s.agentToken = ''; }
+  try { s.proxyToken = sessionStorage.getItem(PROXY_TOKEN_KEY) || ''; } catch { s.proxyToken = ''; }
   return s;
 }
-/** The agent token is session-scoped (sessionStorage), everything else persists in localStorage. */
+/** The agent and proxy tokens are session-scoped (sessionStorage), everything else persists in localStorage. */
 export function saveTransportSettings(s) {
-  const { agentToken, ...rest } = s;
+  const { agentToken, proxyToken, ...rest } = s;
   try { localStorage.setItem(TRANSPORT_KEY, JSON.stringify(rest)); } catch { /* storage unavailable */ }
   try { sessionStorage.setItem(TOKEN_KEY, agentToken || ''); } catch { /* storage unavailable */ }
+  try { sessionStorage.setItem(PROXY_TOKEN_KEY, proxyToken || ''); } catch { /* storage unavailable */ }
 }
 
 const toB64 = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
@@ -94,7 +97,7 @@ export const proxyTransport = {
   id: 'proxy',
   send: (r, opts, settings) => {
     if (!settings.proxyUrl) throw new Error('Set a proxy URL in transport settings');
-    return envelopeSend(settings.proxyUrl, {}, r, settings, opts, 'proxy');
+    return envelopeSend(settings.proxyUrl, settings.proxyToken ? { 'x-dsa-token': settings.proxyToken } : {}, r, settings, opts, 'proxy');
   },
 };
 

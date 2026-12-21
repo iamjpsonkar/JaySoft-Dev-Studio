@@ -2,6 +2,13 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-21 — Global Clipboard tool (D19)
+- New tool (nav: Network → Global Clipboard): `js/clip.js` (crypto + client), `js/clip-ui.js` (UI), `/clip` routes in `agent/cors-worker.js`. Unit tests 52 (Node 18 and 22) cover crypto, validation, TTL, token gating, encrypted-at-rest and the client+Worker flow with a fake KV; smoke test covers the UI with an in-page fake backend.
+- **Not verified:** the real Cloudflare KV binding and deploy (needs the namespace created and bound; see README).
+
+## 2026-12-21 — Proxy token field (D18)
+- Added the proxy token input (session-scoped), `x-dsa-token` on proxy sends, constant-time token compare in the Worker. Unit tests: 43; smoke covers the field and storage.
+
 ## 2026-12-21 — Pane layout switcher + agent download
 - Request / Split / Response buttons in the API client status bar (persisted in `devstudio.api.split`); Local agent settings now have a download link for `agent/dev-studio-agent.mjs`. Smoke test covers both. Verified the downloaded file is byte-identical to the repo copy.
 

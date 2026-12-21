@@ -374,6 +374,12 @@ async function main() {
   await page.click('[data-api-tab="settings"]');
   await page.selectOption('#apiTransportMode', 'agent');
   assert((await page.getAttribute('#apiAgentDownload', 'href')) === 'agent/dev-studio-agent.mjs', 'agent download link is shown');
+  await page.selectOption('#apiTransportMode', 'proxy'); await page.dispatchEvent('#apiTransportMode', 'change');
+  await page.fill('#apiProxyToken', 'smoke-proxy-token'); await page.dispatchEvent('#apiProxyToken', 'change');
+  assert((await page.evaluate(() => sessionStorage.getItem('devstudio.api.proxyToken'))) === 'smoke-proxy-token', 'proxy token is kept in sessionStorage');
+  assert(!(await page.evaluate(() => (localStorage.getItem('devstudio.api.transport') || '').includes('smoke-proxy-token'))), 'proxy token is not written to localStorage');
+  await page.fill('#apiProxyToken', ''); await page.dispatchEvent('#apiProxyToken', 'change');
+  await page.selectOption('#apiTransportMode', 'agent'); await page.dispatchEvent('#apiTransportMode', 'change');
   await page.fill('#apiAgentToken', 'tkn');
   await page.dispatchEvent('#apiAgentToken', 'change');
   assert((await text('#apiTransportPill')).includes('Local agent'), 'transport pill reflects mode');
@@ -450,6 +456,56 @@ async function main() {
   await page.fill('#apiUrl', 'https://api.example.test/shortcut');
   await page.keyboard.press('Control+Enter');
   await waitFor(async () => (await page.evaluate(() => window.__mockApi.lastRequest?.url)) === 'https://api.example.test/shortcut', 'Ctrl+Enter sends');
+
+  // ---------- global clipboard (in-page fake of the Worker's /clip routes; real browser-side crypto) ----------
+  await page.evaluate(() => {
+    const orig = window.fetch; const store = new Map(); window.__clipStore = store;
+    const j = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json' } });
+    window.fetch = async (url, opts = {}) => {
+      const u = new URL(String(url));
+      if (!u.pathname.startsWith('/clip/')) return orig(url, opts);
+      const parts = u.pathname.split('/').filter(Boolean); const id = parts[1]; const isMeta = parts[2] === 'meta'; const m = opts.method || 'GET'; const rec = store.get(id);
+      if (m === 'PUT') { if (store.has(id)) return j({ error: 'That identifier is already in use' }, 409); const b = JSON.parse(opts.body); store.set(id, { ...b, expiresAt: Date.now() + b.ttlSeconds * 1000 }); return j({ id, protected: !!b.protected, expiresAt: store.get(id).expiresAt }, 201); }
+      if (!rec) return j({ error: 'Clip not found or expired' }, 404);
+      if (m === 'GET' && isMeta) return j({ protected: !!rec.protected, salt: rec.salt || null, iter: rec.iter || null, expiresAt: rec.expiresAt, size: 0 });
+      if (rec.protected && (opts.headers || {})['x-clip-auth'] !== rec.auth) return j({ error: 'Invalid password' }, 401);
+      if (m === 'DELETE') { store.delete(id); return j({ deleted: true }); }
+      return j(rec.protected ? { protected: true, iv: rec.iv, ct: rec.ct, expiresAt: rec.expiresAt } : { protected: false, text: rec.text, expiresAt: rec.expiresAt });
+    };
+  });
+  await openTool('clip');
+  const clipStatus = () => text('#clipStatus');
+  await page.fill('#clipSaveId', 'smoke-plain'); await page.fill('#clipText', 'hello clip');
+  await page.click('#clipSaveBtn');
+  await waitFor(async () => (await clipStatus()).includes('Saved'), 'clip saved: ' + await clipStatus());
+  assert((await clipStatus()).includes('No password'), 'unprotected clip warns that anyone with the id can read it');
+  await page.click('#clipSaveBtn');
+  await waitFor(async () => (await clipStatus()).includes('already in use'), 'duplicate identifier is refused');
+  await page.click('[data-clip-mode="open"]');
+  assert((await val('#clipOpenId')) === 'smoke-plain', 'open form is prefilled with the saved identifier');
+  await page.click('#clipOpenBtn');
+  await waitFor(async () => (await val('#clipOut')) === 'hello clip', 'unprotected clip opens');
+  await page.click('[data-clip-mode="save"]');
+  await page.fill('#clipSaveId', 'smoke-locked'); await page.fill('#clipText', 'top secret!'); await page.fill('#clipSavePw', 'pw-123');
+  await page.click('#clipSaveBtn');
+  await waitFor(async () => (await clipStatus()).includes('Saved'), 'protected clip saved: ' + await clipStatus(), 20000);
+  const stored = await page.evaluate(() => JSON.stringify(window.__clipStore.get('smoke-locked')));
+  assert(!stored.includes('top secret!') && !stored.includes('pw-123'), 'protected clip is encrypted before upload');
+  await page.click('[data-clip-mode="open"]');
+  await page.fill('#clipOpenPw', '');
+  await page.click('#clipOpenBtn');
+  await waitFor(async () => (await clipStatus()).includes('password-protected'), 'protected clip asks for the password');
+  await page.fill('#clipOpenPw', 'wrong'); await page.click('#clipOpenBtn');
+  await waitFor(async () => /password/i.test(await clipStatus()) && (await val('#clipOut')) === '', 'wrong password does not reveal the clip', 20000);
+  await page.fill('#clipOpenPw', 'pw-123'); await page.click('#clipOpenBtn');
+  await waitFor(async () => (await val('#clipOut')) === 'top secret!', 'correct password decrypts the clip', 20000);
+  await page.click('#clipDeleteBtn'); await page.click('#clipDeleteBtn');
+  await waitFor(async () => (await clipStatus()).includes('Deleted'), 'clip deleted');
+  assert((await page.evaluate(() => window.__clipStore.has('smoke-locked'))) === false, 'deleted clip is gone from the store');
+  await page.click('[data-clip-mode="save"]'); await page.fill('#clipSaveId', '');
+  await page.click('#clipSaveBtn');
+  assert((await val('#clipSaveId')).length === 10, 'empty identifier generates a random one');
+  await openTool('api');
 
   // ---------- responsive: workbench collapses to a single column on small screens ----------
   await page.setViewportSize({ width: 700, height: 900 });

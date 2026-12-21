@@ -404,12 +404,12 @@ export function initApiUi(h) {
   const modeLabel = { direct: 'Direct', agent: 'Local agent', proxy: 'Proxy', extension: 'Extension' };
   function applyTransportUi() {
     const s = loadTransportSettings();
-    $('apiTransportMode').value = s.mode; $('apiAgentUrl').value = s.agentUrl; $('apiAgentToken').value = s.agentToken; $('apiProxyUrl').value = s.proxyUrl; $('apiInsecure').checked = !!s.insecure;
+    $('apiTransportMode').value = s.mode; $('apiAgentUrl').value = s.agentUrl; $('apiAgentToken').value = s.agentToken; $('apiProxyUrl').value = s.proxyUrl; $('apiProxyToken').value = s.proxyToken; $('apiInsecure').checked = !!s.insecure;
     $('apiTransportAgent').hidden = s.mode !== 'agent'; $('apiTransportProxy').hidden = s.mode !== 'proxy'; $('apiTransportExt').hidden = s.mode !== 'extension';
     const pill = $('apiTransportPill'); pill.textContent = `Transport: ${modeLabel[s.mode] || s.mode}`; pill.classList.toggle('on', s.mode !== 'direct');
   }
-  const saveTransportFromUi = () => { saveTransportSettings({ mode: $('apiTransportMode').value, agentUrl: $('apiAgentUrl').value.trim() || 'http://127.0.0.1:7878', agentToken: $('apiAgentToken').value.trim(), proxyUrl: $('apiProxyUrl').value.trim(), insecure: $('apiInsecure').checked }); applyTransportUi(); };
-  ['apiTransportMode', 'apiAgentUrl', 'apiAgentToken', 'apiProxyUrl', 'apiInsecure'].forEach((id) => $(id)?.addEventListener('change', saveTransportFromUi));
+  const saveTransportFromUi = () => { saveTransportSettings({ mode: $('apiTransportMode').value, agentUrl: $('apiAgentUrl').value.trim() || 'http://127.0.0.1:7878', agentToken: $('apiAgentToken').value.trim(), proxyUrl: $('apiProxyUrl').value.trim(), proxyToken: $('apiProxyToken').value.trim(), insecure: $('apiInsecure').checked }); applyTransportUi(); };
+  ['apiTransportMode', 'apiAgentUrl', 'apiAgentToken', 'apiProxyUrl', 'apiProxyToken', 'apiInsecure'].forEach((id) => $(id)?.addEventListener('change', saveTransportFromUi));
   $('apiTransportPill')?.addEventListener('click', () => h.showReqTab('settings'));
   $('apiTransportTest')?.addEventListener('click', async () => {
     saveTransportFromUi(); const meta = $('apiTransportMeta'); meta.textContent = 'Connecting…';

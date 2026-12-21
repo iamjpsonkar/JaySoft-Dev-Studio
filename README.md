@@ -57,7 +57,7 @@ Notes:
 ## Privacy / local storage
 
 - The app is static and runs in your browser. API client requests go from your browser to the target URL (subject to CORS), or via the transport you choose: the local agent / extension on your machine, or **your own** proxy (data then passes through it).
-- **Default transport:** new browsers start on the project's Cloudflare Worker proxy (`https://dev-studio-proxy.iamjpsonkar.workers.dev/`), so API requests and any credentials in them pass through that Worker. It cannot reach localhost or internal hosts; switch the transport to **Local agent** (`npm run agent`) or Direct for those. Already-saved transport settings are not changed.
+- **Default transport:** new browsers start on the project's Cloudflare Worker proxy (`https://dev-studio-proxy.iamjpsonkar.workers.dev/`), so API requests and any credentials in them pass through that Worker. If the Worker sets `PROXY_TOKEN`, enter it in the transport settings (kept for the browser session only). It cannot reach localhost or internal hosts; switch the transport to **Local agent** (`npm run agent`) or Direct for those. Already-saved transport settings are not changed.
 - API client data is stored only in browser `localStorage` on this device: request tabs, history, collections, environments, globals and the cookie jar. The local-agent token is kept in `sessionStorage` only.
 - Saved and exported API data keeps values exactly as typed, **including auth secrets and headers (Authorization/Cookie/API keys/tokens)**. Do not share exports that contain real credentials; prefer `{{variables}}` and clear data with **Clear API data** on shared browsers.
 - Use **Clear API data** in the same panel (or clear site data in your browser) to remove stored API data.
@@ -69,3 +69,12 @@ This is a static site (no build step). Enable GitHub Pages on the repository (Se
 ## License
 
 MIT
+
+## Global Clipboard (optional, needs Cloudflare KV)
+The **Global Clipboard** tool stores text under an identifier on the project's Cloudflare Worker so it can be opened from another device. Pick an expiry (5 minutes to 7 days) and optionally a password, which encrypts the text in your browser. Without a password anyone who knows the identifier can read the clip. Limits: 100 KB per clip.
+
+Set up (one time, in Cloudflare):
+1. Create a KV namespace (Workers & Pages → KV → Create), then bind it to the Worker with the variable name `CLIPS` (add `kv_namespaces: [{ "binding": "CLIPS", "id": "<namespace id>" }]` to `agent/wrangler.jsonc` so Git deploys keep it).
+2. To restrict who can create or delete clips, set the `PROXY_TOKEN` secret and enter the same token in API Client → Settings → Transport.
+
+Until the binding exists the tool shows "Clipboard storage is not configured on this Worker".

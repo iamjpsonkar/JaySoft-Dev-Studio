@@ -53,6 +53,7 @@
         <div class="nav-group">
           <div class="nav-group-title">Network</div>
           <button class="nav-item" data-tool="api"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2 7 4-14 2 7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">API Client</span></button>
+          <button class="nav-item" data-tool="clip"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><rect x="6" y="5" width="12" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 11h6M9 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Global Clipboard</span></button>
         </div>
         <div class="nav-group">
           <div class="nav-group-title">Text / Time</div>
@@ -141,6 +142,7 @@
             <button class="home-card" data-open-tool="json"><span class="home-card-icon">{ }</span><span class="home-card-title">JSON Format</span><span class="home-card-desc">Pretty-print, validate, minify, and sort JSON.</span></button>
             <button class="home-card" data-open-tool="api"><span class="home-card-icon">API</span><span class="home-card-title">API Client</span><span class="home-card-desc">Build requests, inspect responses, save history locally.</span></button>
             <button class="home-card" data-open-tool="jwt"><span class="home-card-icon">JWT</span><span class="home-card-title">JWT Decoder</span><span class="home-card-desc">Decode header and payload claims without verification.</span></button>
+            <button class="home-card" data-open-tool="clip"><span class="home-card-icon">📋</span><span class="home-card-title">Global Clipboard</span><span class="home-card-desc">Share text by identifier with expiry and an optional password.</span></button>
             <button class="home-card" data-open-tool="uuid"><span class="home-card-icon">ID</span><span class="home-card-title">UUID / ULID</span><span class="home-card-desc">Generate identifiers for tests and development.</span></button>
             <button class="home-card" data-open-tool="base64"><span class="home-card-icon">64</span><span class="home-card-title">Base64</span><span class="home-card-desc">Encode/decode UTF-8 text safely.</span></button>
             <button class="home-card" data-open-tool="regex"><span class="home-card-icon">.*</span><span class="home-card-title">Regex Tester</span><span class="home-card-desc">Test patterns, flags, and matches in real time.</span></button>
@@ -776,6 +778,7 @@
                       </div>
                       <div id="apiTransportProxy" hidden class="settings-grid">
                         <input id="apiProxyUrl" class="field mono" placeholder="https://your-worker.example.workers.dev/">
+                        <input id="apiProxyToken" class="field mono" type="password" placeholder="Proxy token (optional; only if the Worker sets PROXY_TOKEN)" autocomplete="off">
                         <p class="muted small" style="margin:0"><b>Request data passes through this proxy.</b> Only use one you control (template: <code>agent/cors-worker.js</code>).</p>
                       </div>
                     </div>
@@ -837,6 +840,56 @@
               <button class="status-pill" type="button" data-view="response" aria-pressed="false" title="Show the response only (hide the request)">Response</button>
             </div>
             <button class="status-pill" id="apiRunnerBtn" title="Run a collection">▶ Runner</button>
+          </div>
+        </section>
+        <section class="tool" id="tool-clip" hidden>
+          <div class="tool-head">
+            <div class="tool-title-wrap">
+              <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="6" y="5" width="12" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 11h6M9 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+              <div>
+                <p class="eyebrow">Network</p>
+                <h1>Global Clipboard</h1>
+                <p class="muted">Paste text under an identifier and open it from any device or share it with others. Clips expire automatically; add a password to encrypt them in your browser.</p>
+              </div>
+            </div>
+          </div>
+          <div class="tool-card">
+            <div class="api-tabs">
+              <button class="api-tab active" data-clip-mode="save">Save a clip</button>
+              <button class="api-tab" data-clip-mode="open">Open a clip</button>
+            </div>
+            <div id="clipSave" class="settings-grid" style="max-width:none">
+              <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+                <label class="stack" style="flex:1;min-width:220px">Identifier<input id="clipSaveId" class="field mono" maxlength="64" placeholder="my-snippet (leave empty to generate)" autocomplete="off" spellcheck="false"></label>
+                <button class="btn ghost-btn" id="clipRandom" type="button">Random</button>
+                <button class="btn ghost-btn" id="clipCopyId" type="button">Copy identifier</button>
+                <label class="stack">Expires after<select id="clipTtl" class="field"></select></label>
+              </div>
+              <label class="stack">Password (optional)<input id="clipSavePw" class="field mono" type="password" autocomplete="new-password" placeholder="Leave empty for a public clip"></label>
+              <label class="check small"><input type="checkbox" data-clip-show="clipSavePw"> Show password</label>
+              <p class="muted small" id="clipPwHint" style="margin:0">No password: anyone who knows the identifier can read this clip.</p>
+              <div class="pane">
+                <div class="pane-label"><span>Text</span><span class="pane-hint" id="clipCount">0 / 100 KB</span></div>
+                <textarea id="clipText" class="editor small" spellcheck="false" placeholder="Paste or type the text to share…"></textarea>
+              </div>
+              <div class="tool-actions"><button class="btn primary" id="clipSaveBtn" type="button">Save clip</button><button class="btn ghost-btn danger-hover" id="clipClearText" type="button">Clear</button></div>
+            </div>
+            <div id="clipOpen" class="settings-grid" style="max-width:none" hidden>
+              <div class="row" style="gap:10px;flex-wrap:wrap">
+                <label class="stack" style="flex:1;min-width:220px">Identifier<input id="clipOpenId" class="field mono" maxlength="64" placeholder="my-snippet" autocomplete="off" spellcheck="false"></label>
+                <label class="stack" style="flex:1;min-width:220px">Password (if the clip has one)<input id="clipOpenPw" class="field mono" type="password" autocomplete="off"></label>
+              </div>
+              <label class="check small"><input type="checkbox" data-clip-show="clipOpenPw"> Show password</label>
+              <div class="tool-actions"><button class="btn primary" id="clipOpenBtn" type="button">Open clip</button><button class="btn ghost-btn" id="clipCopyOut" type="button">Copy text</button><button class="btn ghost-btn danger-hover" id="clipDeleteBtn" type="button">Delete clip</button></div>
+              <div class="meta" id="clipOpenMeta"></div>
+              <div class="pane">
+                <div class="pane-label"><span>Clip</span></div>
+                <textarea id="clipOut" class="editor small" spellcheck="false" readonly placeholder="The opened clip appears here."></textarea>
+              </div>
+            </div>
+            <div class="note" id="clipStatus" aria-live="polite" hidden></div>
+            <p class="muted small" id="clipService" style="margin:8px 0 0"></p>
+            <p class="muted small" style="margin:4px 0 0">Limits: 100 KB per clip, expiry from 5 minutes to 7 days. Identifiers are 3-64 characters (letters, digits, - and _) and cannot be reused while a clip exists. New clips may take up to about a minute to appear in other regions (eventual consistency, unverified).</p>
           </div>
         </section>
       </main>

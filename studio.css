@@ -656,3 +656,7 @@ textarea.mono { font-family: var(--mono); }
 .res-preview { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); min-height: 160px; padding: var(--s-2); overflow: auto; }
 .res-preview iframe { width: 100%; min-height: 320px; border: 0; background: #fff; border-radius: 6px; }
 .res-preview img { max-width: 100%; height: auto; border-radius: 6px; }
+
+/* Global Clipboard: stacked labels (the .stack helper is otherwise only styled inside modals) */
+#tool-clip label.stack { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+#tool-clip .pane-hint.danger { color: var(--danger); }

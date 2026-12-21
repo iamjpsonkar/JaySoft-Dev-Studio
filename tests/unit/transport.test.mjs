@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getTransport, failureHint, serializeBody, detectAgent, isOpaqueNetworkError, loadTransportSettings, DEFAULT_PROXY_URL } from '../../js/transport.js';
+import { getTransport, failureHint, serializeBody, detectAgent, isOpaqueNetworkError, loadTransportSettings, saveTransportSettings, DEFAULT_PROXY_URL } from '../../js/transport.js';
 
 const settings = { mode: 'agent', agentUrl: 'http://127.0.0.1:7878/', agentToken: 'tok', proxyUrl: 'https://proxy.test/send', insecure: true };
 const resolved = (over = {}) => ({ method: 'POST', url: 'https://x.test/a', headers: { 'X-A': '1', 'Content-Type': 'application/json' }, body: '{"a":1}', bodyKind: 'text', formParts: null, timeoutMs: 5000, followRedirects: true, ...over });
@@ -81,5 +81,23 @@ test('default transport is the hosted proxy; saved settings still override it', 
     store.set('devstudio.api.transport', JSON.stringify({ mode: 'agent' }));
     const saved = loadTransportSettings();
     assert.equal(saved.mode, 'agent'); assert.equal(saved.proxyUrl, DEFAULT_PROXY_URL, 'unset fields keep their defaults');
+  } finally { delete globalThis.localStorage; delete globalThis.sessionStorage; }
+});
+
+test('proxy transport sends x-dsa-token only when a proxy token is set, and the token is session-scoped', async () => {
+  const calls = stubFetch(() => jsonRes(envelope));
+  const base = { mode: 'proxy', proxyUrl: 'https://proxy.test/', agentToken: '', insecure: false };
+  await getTransport({ ...base, proxyToken: 'pt' }).send(resolved());
+  assert.equal(calls[0].init.headers['x-dsa-token'], 'pt');
+  await getTransport({ ...base, proxyToken: '' }).send(resolved());
+  assert.equal('x-dsa-token' in calls[1].init.headers, false, 'no header without a token');
+  const local = new Map(); const session = new Map();
+  const mk = (m) => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) });
+  globalThis.localStorage = mk(local); globalThis.sessionStorage = mk(session);
+  try {
+    saveTransportSettings({ mode: 'proxy', proxyUrl: 'https://proxy.test/', agentToken: 'a', proxyToken: 'pt', insecure: false });
+    assert.equal(loadTransportSettings().proxyToken, 'pt');
+    assert.equal(JSON.stringify([...local.values()]).includes('pt"'), false, 'token is not written to localStorage');
+    assert.equal(session.get('devstudio.api.proxyToken'), 'pt');
   } finally { delete globalThis.localStorage; delete globalThis.sessionStorage; }
 });

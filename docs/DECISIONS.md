@@ -92,3 +92,14 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 - **Decision:** `DEFAULT_TRANSPORT` is now `mode: 'proxy'` with `proxyUrl` set to the project's Cloudflare Worker (`agent/cors-worker.js`, deployed from `agent/wrangler.jsonc`), instead of `direct`.
 - **Why:** Requested by the owner so the hosted app works without CORS errors out of the box.
 - **Consequence:** For anyone with no saved transport settings, request data (including auth headers) passes through the owner's Worker and counts against its Cloudflare quota; the Worker only accepts the configured origins. It cannot reach internal/private hosts, so those need the local agent. Saved settings still override the default. The smoke test pins `direct` because it mocks `fetch`.
+
+### D18: Optional proxy token, session-scoped
+- **Decision:** The Custom proxy transport has an optional token field sent as `x-dsa-token`; the Worker enforces it only when its `PROXY_TOKEN` secret is set. Like the agent token it lives in `sessionStorage`, never `localStorage`. The Worker compares tokens in constant time.
+- **Why:** The Origin check alone does not stop non-browser clients from using the hosted proxy; a token does.
+- **Consequence:** Once `PROXY_TOKEN` is set on the Worker, the default hosted proxy only works for people who enter the token, and it must be re-entered each browser session. The token is a shared secret visible to anyone using the page, so it limits casual abuse rather than acting as per-user auth.
+
+### D19: Global Clipboard on the existing Worker with Cloudflare KV
+- **Decision:** `agent/cors-worker.js` also serves `/clip/:id` (PUT create, GET read, GET `/meta`, DELETE) backed by a KV namespace bound as `CLIPS`; without the binding it returns 503. Expiry uses KV `expirationTtl` (60 s-7 days). Max 100 KB. Identifiers are `[A-Za-z0-9_-]{3,64}` and cannot be overwritten (409). Creating and deleting require `PROXY_TOKEN` when it is set; reading needs only the identifier (plus the password for protected clips).
+- **Password model:** one PBKDF2-SHA256 run (600,000 iterations) in the browser yields an AES-GCM key and a separate auth token. The Worker stores only ciphertext and SHA-256 of the auth token, so it never sees the password or text, and it refuses to return ciphertext without a matching auth header. Unprotected clips are stored as plain text and are readable by anyone who knows the identifier.
+- **Why:** The app is static, so a global clipboard needs server storage; the Worker already exists, avoids a second Cloudflare project, and KV has built-in expiry.
+- **Consequence:** Needs a KV namespace (see README). KV is eventually consistent, so a new clip may take time to appear in other regions (unverified). A lost password cannot be recovered. Short or guessable identifiers on unprotected clips are effectively public. There is no per-IP rate limiting: abuse is limited by the proxy token, the size cap and your KV quota.
