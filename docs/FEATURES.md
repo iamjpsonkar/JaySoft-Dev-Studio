@@ -36,7 +36,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 ## Known limitations / non-goals (current)
 - JWT signature verification not implemented (no secret/key input; decode-only).
 - No YAML/XML/TOML formatting yet.
-- No file upload/download (paste/copy workflow only).
+- No file upload/download for the simple tools (paste/copy workflow only; the API client supports file bodies and response download).
 - No shareable-permalink state.
 - Hash supports SHA family only (no MD5/HMAC yet).
 - Regex uses JavaScript engine semantics (not PCRE).
@@ -50,4 +50,18 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] API request lifecycle: disabled/loading Send, Cancel via AbortController, distinct canceled/timeout/network/success states, and stale-response guards across tab switches
 - [x] API response viewer hardening: capped preview with Show more/download, JSON Pretty/Raw toggle, explicit no-body/HEAD/204/binary/CORS-header states, and consistent status/time/size/type metadata
 - [x] API privacy/storage controls: redact sensitive auth/headers in saved history/collections/tabs/exports by default, opt-in raw-secrets storage, and one-click local API data clear
+- [x] Compact UI: shared spacing tokens, one-line tool headers, tighter app bar
+- [x] **API workbench layout** (Postman-style): icon rail + collections/history/env/cookies panel, request tabs, single request line, resizable response pane (dock bottom/right, persisted), status bar with transport + env, responsive drawer layout
+- [x] **cURL import**: paste into the URL bar or Import dialog (quotes, `$'..'`, continuations, Windows cmd, common flags; warnings for anything ignored)
+- [x] **Postman v2.x / OpenAPI 3 + Swagger 2 (JSON) import**, Postman collection/environment export
+- [x] **Collections with nested folders**: drag-and-drop move, rename/duplicate/delete, search, per-collection/folder auth, variables and scripts (inherit request > folder > collection); modal dialogs instead of `prompt()`
+- [x] **Variables**: globals < collection < environment < local scopes, dynamic `{{$guid}}`/`{{$timestamp}}`/`{{$randomInt}}`
+- [x] **Auth**: none / inherit / bearer / basic / API key (header or query) / OAuth 2.0 access token + client-credentials & password token helper
+- [x] **Bodies**: JSON, text, urlencoded, real multipart (text + file parts), GraphQL, binary file
+- [x] **Scripts**: pre-request + test scripts with a `pm.*` subset in a sandboxed Worker; imported scripts disabled by default; console + test results tabs
+- [x] **Collection Runner**: collection/folder, iterations, delay, stop-on-failure, CSV/JSON data file, `pm.setNextRequest`, exportable results
+- [x] **Transports** to work around CORS: Direct, Local agent (`agent/`), Browser extension (`extension/`), custom proxy (`agent/cors-worker.js`)
+- [x] Cookie jar (agent transport), response Cookies / Test results / Console tabs
 
+- [x] Safety/UX: requests carrying a `[REDACTED]` storage placeholder are blocked with an explanation; unresolved `{{vars}}` hint under the URL bar; opaque network errors offer a one-click switch to the local agent (with agent detection)
+- [x] Response **Preview** tab (HTML in a script-less, network-less sandboxed iframe; common images), history search, `Ctrl/Cmd+Enter` send and `Ctrl/Cmd+S` save

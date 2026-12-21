@@ -14,7 +14,6 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 ## Nice to have
 - [ ] File upload / drag-drop input and download output as file
 - [ ] Shareable state via URL hash (careful: size limits; never include secrets by default)
-- [ ] "Copy as curl" / simple request builder (no actual requests sent unless explicitly added)
 - [ ] SQL formatter / minifier
 - [ ] XML/HTML formatter
 - [ ] Markdown preview
@@ -31,7 +30,14 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [x] Redact persisted API secrets by default (#4) — masked history/collections/tabs/exports, opt-in raw storage, clear-data action
 - [x] Add automated smoke/regression tests (#5) — one-command local no-network Playwright suite + `npm test`
 - [x] Add Home/landing page (#53) — default local-first landing view with quick tool links; hash deep-links preserved
-- [ ] Add `LICENSE` file (MIT stated in README)
+- [x] Postman-style API workbench, cURL/Postman/OpenAPI import, folders, runner, `pm.*` scripts, transports (this branch)
+- [ ] Move collections/history/responses from `localStorage` to IndexedDB (5 MB cap) with migration
+- [ ] API auth: Digest, AWS SigV4, OAuth2 authorization-code + PKCE
+- [ ] OpenAPI YAML import (needs a small YAML parser), Postman v1 / Insomnia / HAR import
+- [ ] Verify local-agent behaviour on https pages in Chrome/Firefox/Safari (local network access prompts); publish the extension
+- [ ] Response timing breakdown, save response as example, syntax highlighting, search-in-response
+- [x] LICENSE (MIT), CI workflow (`.github/workflows/ci.yml`: lint + unit + Chromium smoke), ESLint config (`npm run lint` needs eslint 8.57+/9; locally `ESLINT_USE_FLAT_CONFIG=true eslint .` works on 8.48)
+- [ ] Run CI smoke tests in Firefox and WebKit too (the suite is Chromium-only today)
 - [ ] PWA/offline manifest (optional)
 - [ ] Accessibility pass (focus order, ARIA labels review, contrast)
 - [ ] Split `app.js` into per-tool modules when it grows

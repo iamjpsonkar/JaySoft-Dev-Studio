@@ -1,6 +1,16 @@
 'use strict';
 
+import { createLogger } from './js/log.js';
+import { toCurl } from './js/curl.js';
+import { buildResolvedRequest, mergeVars, forbiddenHeadersIn, resolveText } from './js/build-request.js';
+import { executeRequest } from './js/exec.js';
+import { runScript } from './js/script-runner.js';
+import { createJar } from './js/cookies.js';
+import { getTransport, loadTransportSettings, saveTransportSettings, failureHint, detectAgent, isOpaqueNetworkError } from './js/transport.js';
+import { initApiUi } from './js/api-ui.js';
+
 (() => {
+  const apiLog = createLogger('api');
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -832,21 +842,21 @@
     });
   }
   setupTabs('.api-tab[data-api-tab]', 'apiPanel-', 'apiTab');
-  $$('.api-tab[data-res-tab]').forEach(tab => {
-    tab.addEventListener('click', () => {
-      const name = tab.dataset.resTab;
-      $$('.api-tab[data-res-tab]').forEach(t => t.classList.toggle('active', t === tab));
-      $('apiResBodyWrap').hidden = name !== 'body';
-      $('apiResHeadersWrap').hidden = name !== 'headers';
-    });
-  });
-  $$('.api-side-tab[data-side-tab]').forEach(tab => {
-    tab.addEventListener('click', () => {
-      $$('.api-side-tab[data-side-tab]').forEach(t => t.classList.toggle('active', t === tab));
-      const name = tab.dataset.sideTab;
-      ['history','collections','env'].forEach(n => { const el = $('apiSide-' + n); if (el) el.hidden = n !== name; });
-    });
-  });
+  const RES_TABS = ['body', 'headers', 'preview', 'cookies', 'tests', 'console'];
+  const resWrap = { body: 'apiResBodyWrap', headers: 'apiResHeadersWrap', preview: 'apiResPreviewWrap', cookies: 'apiResCookiesWrap', tests: 'apiResTestsWrap', console: 'apiResConsoleWrap' };
+  function showResTab(name) {
+    $$('.api-tab[data-res-tab]').forEach(t => t.classList.toggle('active', t.dataset.resTab === name));
+    RES_TABS.forEach(n => { const el = $(resWrap[n]); if (el) el.hidden = n !== name; });
+  }
+  $$('.api-tab[data-res-tab]').forEach(tab => tab.addEventListener('click', () => showResTab(tab.dataset.resTab)));
+  const SIDE_TITLES = { history: 'History', collections: 'Collections', env: 'Environments', cookies: 'Cookies' };
+  function showSideTab(name) {
+    $$('.api-side-tab[data-side-tab]').forEach(t => t.classList.toggle('active', t.dataset.sideTab === name));
+    Object.keys(SIDE_TITLES).forEach(n => { const el = $('apiSide-' + n); if (el) el.hidden = n !== name; });
+    if ($('apiSideTitle')) $('apiSideTitle').textContent = SIDE_TITLES[name] || '';
+    if (document.querySelector('.api-layout')?.classList.contains('side-collapsed')) setApiSideCollapsed(false);
+  }
+  $$('.api-side-tab[data-side-tab]').forEach(tab => tab.addEventListener('click', () => showSideTab(tab.dataset.sideTab)));
 
   const SIDE_COLLAPSED_KEY = 'devstudio.apiSideCollapsed';
   function setApiSideCollapsed(collapsed) {
@@ -1028,37 +1038,109 @@
     const hc = readKvRows($('apiHeaders')).length;
     const p = $('count-params'); if (p) p.textContent = pc ? `(${pc})` : '';
     const h = $('count-headers'); if (h) h.textContent = hc ? `(${hc})` : '';
+    const pre = $('count-pre'); if (pre) pre.textContent = $('apiPreScript')?.value.trim() ? '•' : '';
+    const tst = $('count-tests'); if (tst) tst.textContent = $('apiTestScript')?.value.trim() ? '•' : '';
   }
 
   const apiParams = $('apiParams');
   const apiHeaders = $('apiHeaders');
-  const apiFormData = $('apiFormData');
   setKvRows(apiParams, [], [{key:'',value:'',enabled:true}]);
   setKvRows(apiHeaders, [], [{key:'Accept',value:'application/json',enabled:true}]);
-  setKvRows(apiFormData, [], [{key:'',value:'',enabled:true}]);
   on('apiAddParam', () => { apiParams.appendChild(makeKvRow()); updateCounts(); });
   on('apiAddHeader', () => { apiHeaders.appendChild(makeKvRow()); updateCounts(); });
-  on('apiAddFormData', () => apiFormData.appendChild(makeKvRow()));
 
   // auth
   const authFields = $('apiAuthFields');
   function renderAuth() {
     const t = $('apiAuthType').value;
     authFields.innerHTML = '';
-    if (t === 'bearer') authFields.innerHTML = `<input id="apiToken" class="field mono" placeholder="Bearer token">`;
+    if (t === 'inherit') authFields.innerHTML = `<div class="note">Uses the auth configured on the parent folder or collection. Edit it from the collection's ⚙ settings.</div>`;
+    else if (t === 'bearer') authFields.innerHTML = `<input id="apiToken" class="field mono" placeholder="Bearer token or {{variable}}">`;
     else if (t === 'basic') authFields.innerHTML = `<input id="apiUser" class="field mono" placeholder="Username"><input id="apiPass" class="field mono" placeholder="Password" type="password">`;
-    else if (t === 'apikey') authFields.innerHTML = `<input id="apiKeyName" class="field mono" placeholder="Header name (e.g. X-API-Key)"><input id="apiKeyValue" class="field mono" placeholder="Value">`;
+    else if (t === 'apikey') authFields.innerHTML = `<input id="apiKeyName" class="field mono" placeholder="Key name (e.g. X-API-Key)"><input id="apiKeyValue" class="field mono" placeholder="Value"><select id="apiKeyIn" class="field"><option value="header">Add to header</option><option value="query">Add to query params</option></select>`;
+    else if (t === 'oauth2') {
+      authFields.innerHTML = `<input id="apiToken" class="field mono" placeholder="Access token or {{variable}}"><input id="apiOPrefix" class="field mono" placeholder="Header prefix" value="Bearer">
+        <details class="menu" style="position:static"><summary class="link-btn">Get new access token…</summary>
+        <div class="apikey-grid" style="margin-top:8px">
+          <select id="apiOGrant" class="field"><option value="client_credentials">Client credentials</option><option value="password">Password</option></select>
+          <input id="apiOTokenUrl" class="field mono" placeholder="Token URL (https://…/oauth/token)">
+          <input id="apiOClientId" class="field mono" placeholder="Client ID"><input id="apiOClientSecret" class="field mono" type="password" placeholder="Client secret">
+          <input id="apiOScope" class="field mono" placeholder="Scope (optional)">
+          <input id="apiOUser" class="field mono" placeholder="Username (password grant)"><input id="apiOPass" class="field mono" type="password" placeholder="Password (password grant)">
+          <div class="tool-actions" style="margin:0"><button class="btn" id="apiOFetch" type="button">Request token</button><span class="meta" id="apiOMeta"></span></div>
+          <p class="muted small" style="margin:0">Authorization-code/PKCE flows are not supported. The token request goes through the active transport.</p>
+        </div></details>`;
+      $('apiOFetch').addEventListener('click', fetchOAuthToken);
+    }
   }
   if ($('apiAuthType')) { $('apiAuthType').addEventListener('change', renderAuth); renderAuth(); }
+
+  async function fetchOAuthToken() {
+    const meta = $('apiOMeta');
+    const g = (id) => $(id)?.value?.trim() || '';
+    try {
+      const vars = currentVars();
+      const form = new URLSearchParams({ grant_type: g('apiOGrant') });
+      if (g('apiOClientId')) form.set('client_id', g('apiOClientId'));
+      if (g('apiOClientSecret')) form.set('client_secret', g('apiOClientSecret'));
+      if (g('apiOScope')) form.set('scope', g('apiOScope'));
+      if (g('apiOGrant') === 'password') { form.set('username', g('apiOUser')); form.set('password', $('apiOPass').value); }
+      const resolved = buildResolvedRequest({ method: 'POST', url: g('apiOTokenUrl'), headers: [{ key: 'Accept', value: 'application/json', enabled: true }], bodyType: 'form', body: form.toString() }, { vars });
+      if (meta) meta.textContent = 'Requesting…';
+      apiLog.info('oauth token request', { grant: g('apiOGrant'), host: new URL(resolved.url).host });
+      const nr = await getTransport(loadTransportSettings()).send(resolved, {});
+      const j = JSON.parse(new TextDecoder().decode(nr.bodyBuf));
+      if (!j.access_token) throw new Error(j.error_description || j.error || `No access_token (HTTP ${nr.status})`);
+      $('apiToken').value = j.access_token;
+      if (j.token_type && $('apiOPrefix')) $('apiOPrefix').value = j.token_type[0].toUpperCase() + j.token_type.slice(1);
+      if (meta) meta.textContent = j.expires_in ? `Token received (expires in ${j.expires_in}s)` : 'Token received';
+      syncTabFromUI();
+    } catch (e) { apiLog.warn('oauth token failed', { error: errMsg(e) }); if (meta) meta.textContent = failureHint(e, loadTransportSettings().mode); }
+  }
 
   // body type
   if ($('apiBodyType')) {
     $('apiBodyType').addEventListener('change', () => {
       const t = $('apiBodyType').value;
-      $('apiBody').style.display = (t === 'none' || t === 'formdata') ? 'none' : '';
+      $('apiBody').style.display = (t === 'none' || t === 'formdata' || t === 'binary') ? 'none' : '';
+      $('apiBody').placeholder = t === 'graphql' ? 'query { viewer { id } }' : t === 'form' ? 'key=value&other=value' : '{"name":"value"}';
       $('apiFormDataWrap').hidden = t !== 'formdata';
+      $('apiGqlWrap').hidden = t !== 'graphql';
+      $('apiBinaryWrap').hidden = t !== 'binary';
     });
   }
+
+  // multipart form rows (text or file)
+  function makeFormRow(r = {}) {
+    const row = document.createElement('div');
+    row.className = 'form-row-editor';
+    const isFile = r.type === 'file';
+    row.innerHTML = `<input type="checkbox" ${r.enabled === false ? '' : 'checked'} title="Enable"><input class="field mono" placeholder="Key" value="${escapeAttr(r.key || '')}"><select class="field" data-role="ftype"><option value="text"${isFile ? '' : ' selected'}>Text</option><option value="file"${isFile ? ' selected' : ''}>File</option></select><span class="fv"></span><button class="btn ghost-btn icon-del" title="Remove">✕</button>`;
+    const holder = row.querySelector('.fv');
+    const paint = () => {
+      const file = row.querySelector('[data-role="ftype"]').value === 'file';
+      const prev = row._text ?? (r.value || '');
+      holder.innerHTML = file ? `<input type="file" class="field">${r.value && r.type === 'file' ? `<div class="muted small">Previously: ${escapeAttr(r.value)}</div>` : ''}` : `<input class="field mono" placeholder="Value" value="${escapeAttr(prev)}">`;
+    };
+    paint();
+    row.querySelector('[data-role="ftype"]').addEventListener('change', paint);
+    row.querySelector('.icon-del').addEventListener('click', () => row.remove());
+    return row;
+  }
+  function readFormRows(container) {
+    return $$('.form-row-editor', container).map(r => {
+      const type = r.querySelector('[data-role="ftype"]').value;
+      const input = r.querySelector('.fv input');
+      return { enabled: r.querySelector('input[type="checkbox"]').checked, key: r.querySelectorAll('input.field')[0].value, type, value: type === 'file' ? (input.files?.[0]?.name || '') : input.value, file: type === 'file' ? (input.files?.[0] || null) : null };
+    });
+  }
+  function getFormState() { return readFormRows($('apiFormData')).map(({ file, ...rest }) => rest); }
+  function setFormRows(rows) {
+    const root = $('apiFormData'); root.innerHTML = '';
+    (rows && rows.length ? rows : [{}]).forEach(r => root.appendChild(makeFormRow(r)));
+  }
+  setFormRows([]);
+  on('apiAddFormData', () => $('apiFormData').appendChild(makeFormRow()));
 
   // environments
   const ENV_KEY = 'devstudio.api.envs';
@@ -1085,18 +1167,25 @@
     r.params = redactKvRows(r.params);
     r.formData = redactKvRows(r.formData);
     const auth = r.auth || {};
+    const oa = auth.oauth || {};
     r.auth = {
       token: redactSecret(auth.token),
       user: getStoreSecrets() ? (auth.user || '') : (auth.user ? REDACTED : ''),
       pass: redactSecret(auth.pass),
       keyName: auth.keyName || '',
       keyValue: redactSecret(auth.keyValue),
+      keyIn: auth.keyIn || 'header',
+      prefix: auth.prefix || '',
+      oauth: { grant: oa.grant || '', tokenUrl: oa.tokenUrl || '', clientId: oa.clientId || '', clientSecret: redactSecret(oa.clientSecret), scope: oa.scope || '', user: getStoreSecrets() ? (oa.user || '') : (oa.user ? REDACTED : ''), pass: redactSecret(oa.pass) },
     };
     return r;
   }
+  const redactAuthOnly = (authType, auth) => redactRequestForStorage({ authType, auth }).auth;
+  function redactItems(items) { return (items || []).map(it => it && it.type === 'folder' ? { ...it, ...(it.auth ? { auth: redactAuthOnly(it.authType, it.auth) } : {}), items: redactItems(it.items) } : redactRequestForStorage(it)); }
+  function redactCollectionForStorage(c) { return { ...c, ...(c.auth ? { auth: redactAuthOnly(c.authType, c.auth) } : {}), items: redactItems(c.items) }; }
   function scrubStoredApiData() {
     saveJson(HISTORY_KEY, (loadJson(HISTORY_KEY, []) || []).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })).slice(0, 50));
-    saveJson(COL_KEY, (loadJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]) || []).map(c => ({ ...c, items: (c.items || []).map(redactRequestForStorage) })));
+    saveJson(COL_KEY, (loadJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]) || []).map(redactCollectionForStorage));
     saveJson(TABS_KEY, (loadJson(TABS_KEY, []) || []).map(t => ({ ...t, name: t.name || t.req?.name || 'Request', req: redactRequestForStorage(t.req || {}) })));
   }
   function getEnvs() { return loadJson(ENV_KEY, [{id:'default', name:'Default', vars:[]}]); }
@@ -1107,6 +1196,7 @@
   function renderEnvSelects() {
     const envs = getEnvs();
     const active = activeEnvId();
+    const prevEditor = $('apiEnvSelect')?.value;
     ['apiEnvSelect','apiEnvActive'].forEach(id => {
       const sel = $(id); if (!sel) return;
       sel.innerHTML = '';
@@ -1116,42 +1206,85 @@
         // keep simple: first is default
       }
     });
+    const ed = $('apiEnvSelect');
+    if (ed) { const o = document.createElement('option'); o.value = '__globals__'; o.textContent = 'Globals'; ed.appendChild(o); if (prevEditor === '__globals__') ed.value = '__globals__'; }
+    const pill = $('apiStatusEnv'); if (pill) pill.textContent = `Env: ${(envs.find(e => e.id === active) || envs[0] || {}).name || 'none'}`;
     loadEnvEditor();
   }
   function loadEnvEditor() {
     const envs = getEnvs();
     const sel = $('apiEnvSelect');
+    if (sel?.value === '__globals__') { setKvRows($('apiEnvVars'), getGlobals().map(v => ({key:v.key, value:v.value, enabled:v.enabled!==false})), []); return; }
     const env = envs.find(e => e.id === sel?.value) || envs[0];
     if (!env) return;
     setKvRows($('apiEnvVars'), (env.vars || []).map(v => ({key:v.key, value:v.value, enabled:v.enabled!==false})), []);
   }
   if ($('apiEnvSelect')) $('apiEnvSelect').addEventListener('change', loadEnvEditor);
   if ($('apiEnvActive')) $('apiEnvActive').addEventListener('change', e => setActiveEnv(e.target.value));
-  on('apiEnvAdd', () => {
-    const name = prompt('Environment name'); if (!name) return;
+  on('apiEnvAdd', async () => {
+    const name = await askText('New environment', 'Environment name'); if (!name) return;
     const envs = getEnvs(); const env = {id: 'env_' + Date.now(), name: name.trim(), vars: []};
     envs.push(env); setEnvs(envs); setActiveEnv(env.id); renderEnvSelects(); $('apiEnvSelect').value = env.id; loadEnvEditor();
   });
   on('apiEnvAddVar', () => $('apiEnvVars').appendChild(makeKvRow()));
   on('apiEnvSave', () => {
-    const envs = getEnvs(); const id = $('apiEnvSelect').value; const env = envs.find(e => e.id === id); if (!env) return;
+    const envs = getEnvs(); const id = $('apiEnvSelect').value;
+    if (id === '__globals__') { setGlobals(getKvState($('apiEnvVars')).map(v => ({key:v.key.trim(), value:v.value, enabled:v.enabled})).filter(v => v.key)); toast('Globals saved'); return; }
+    const env = envs.find(e => e.id === id); if (!env) return;
     env.vars = getKvState($('apiEnvVars')).map(v => ({key:v.key.trim(), value:v.value, enabled:v.enabled})).filter(v => v.key);
     setEnvs(envs); toast('Environment saved'); renderEnvSelects();
   });
   on('apiEnvDelete', () => {
     let envs = getEnvs(); if (envs.length <= 1) { toast('Cannot delete last environment', 'error'); return; }
     const id = $('apiEnvSelect').value;
+    if (id === '__globals__') { toast('Globals cannot be deleted', 'error'); return; }
     envs = envs.filter(e => e.id !== id); setEnvs(envs); setActiveEnv(envs[0].id); renderEnvSelects();
   });
 
-  function resolveVars(str) {
-    if (typeof str !== 'string') return str;
-    const envs = getEnvs();
-    const env = envs.find(e => e.id === activeEnvId()) || envs[0];
-    const map = {};
-    (env?.vars || []).forEach(v => { if (v.enabled !== false && v.key) map[v.key] = v.value; });
-    return str.replace(/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g, (_, k) => Object.prototype.hasOwnProperty.call(map, k) ? map[k] : `{{${k}}}`);
+  // ---- variable scopes (globals < collection < environment < local) ----
+  const GLOBALS_KEY = 'devstudio.api.globals';
+  const COOKIES_KEY = 'devstudio.api.cookies';
+  function getGlobals() { return loadJson(GLOBALS_KEY, []); }
+  function setGlobals(v) { saveJson(GLOBALS_KEY, v); }
+  const varsToObj = (list) => { const o = {}; (list || []).forEach(v => { if (v && v.key && v.enabled !== false) o[v.key] = v.value ?? ''; }); return o; };
+  /** Merge a scope object (after scripts ran) back into a stored variable list: updates/adds keys, drops keys scripts unset. */
+  const upsertVars = (list, obj) => {
+    const out = [];
+    for (const v of list || []) { if (!v.key || v.enabled === false || (v.key in obj)) out.push(v.key in obj && v.enabled !== false ? { ...v, value: String(obj[v.key]) } : { ...v }); }
+    for (const [k, val] of Object.entries(obj)) if (!out.some(v => v.key === k)) out.push({ key: k, value: String(val), enabled: true });
+    return out;
+  };
+  function activeEnv() { const envs = getEnvs(); return envs.find(e => e.id === activeEnvId()) || envs[0]; }
+  /** Locate a saved request in the collection tree. Returns { col, chain:[folders...], node } or null. */
+  function locateRef(ref) {
+    if (!ref) return null;
+    const col = getCollections().find(c => c.id === ref.colId);
+    if (!col) return null;
+    const walk = (items, chain) => { for (const it of items || []) { if (it.id === ref.itemId) return { chain, node: it }; if (it.type === 'folder') { const r = walk(it.items, [...chain, it]); if (r) return r; } } return null; };
+    const hit = walk(col.items, []);
+    return hit ? { col, ...hit } : { col, chain: [], node: null };
   }
+  function contextForRef(ref) {
+    const loc = locateRef(ref);
+    if (!loc) return { col: null, authChain: [], scripts: [] };
+    const nodes = [loc.col, ...loc.chain];
+    const authChain = [...nodes].reverse().filter(n => n.authType && n.authType !== 'inherit').map(n => ({ authType: n.authType, auth: n.auth || {} }));
+    const scripts = nodes.filter(n => n.scripts).map(n => ({ ...n.scripts, label: n.name }));
+    return { col: loc.col, authChain, scripts };
+  }
+  function makeScopes(col) {
+    return { globals: varsToObj(getGlobals()), collection: varsToObj(col?.vars), environment: varsToObj(activeEnv()?.vars), local: {} };
+  }
+  function currentVars() { const ctx = contextForRef(activeTabRef()); const sc = makeScopes(ctx.col); return mergeVars(sc.globals, sc.collection, sc.environment, sc.local); }
+  /** Write script-modified variables back to storage. */
+  function persistScopes(scopes, col) {
+    const envs = getEnvs(); const env = envs.find(e => e.id === activeEnvId()) || envs[0];
+    if (env) { env.vars = upsertVars(env.vars, scopes.environment); setEnvs(envs); }
+    setGlobals(upsertVars(getGlobals(), scopes.globals));
+    if (col) { const cols = getCollections(); const c = cols.find(x => x.id === col.id); if (c) { c.vars = upsertVars(c.vars, scopes.collection); setCollections(cols); } }
+  }
+  const cookieJar = createJar(loadJson(COOKIES_KEY, []));
+  const saveJar = () => saveJson(COOKIES_KEY, cookieJar.toJSON());
 
   // --- tests ---
   function readTestRows() {
@@ -1206,7 +1339,6 @@
     }
     const tests = readTestRows();
     const res = [];
-    let pass = 0;
     const body = apiLastBody || '';
     const headers = apiLastHeaders || '';
     let json = null;
@@ -1234,13 +1366,16 @@
         for (const p of parts) { if (cur && typeof cur === 'object' && p in cur) cur = cur[p]; else { ok = false; break; } }
         msg = `JSON has "${val}"`;
       }
-      if (ok) pass++;
       res.push({ ok, msg });
     }
+    const scriptRes = (lastScriptTests || []).map(t => ({ ok: t.pass, msg: `${t.name}${t.error ? ` — ${t.error}` : ''}` }));
+    const all = [...scriptRes, ...res];
+    const allPass = all.filter(r => r.ok).length;
     const root = $('apiTestsResults');
-    if (root) root.innerHTML = res.map(r => `<div class="${r.ok ? 'test-pass' : 'test-fail'}">${r.ok ? 'PASS' : 'FAIL'} — ${escapeAttr(r.msg)}</div>`).join('') || '<div class="muted small">No tests.</div>';
+    if (root) root.innerHTML = all.map(r => `<div class="${r.ok ? 'test-pass' : 'test-fail'}">${r.ok ? 'PASS' : 'FAIL'} — ${escapeAttr(r.msg)}</div>`).join('') || '<div class="muted small">No tests.</div>';
     const meta = $('apiTestsMeta');
-    if (meta) meta.textContent = tests.length ? `${pass}/${tests.length} passed` : 'No tests';
+    if (meta) meta.textContent = all.length ? `${allPass}/${all.length} passed` : 'No tests';
+    const rc = $('count-restests'); if (rc) rc.textContent = all.length ? `(${allPass}/${all.length})` : '';
   }
   on('apiAddTest', () => $('apiTests')?.appendChild(makeTestRow({type:'status',op:'equals',value:'200'})));
   on('apiRunTests', runApiTests);
@@ -1262,15 +1397,13 @@
   const showMore = $('apiBodyShowMore');
   if (showMore) showMore.addEventListener('click', () => { apiBodyPreviewLimit = Math.max(apiBodyPreviewLimit * 2, (currentApiBodySource() || '').length); renderApiBodyView(); });
 
-  function buildUrl() {
-    const raw = resolveVars(get('apiUrl').trim());
-    if (!raw) throw new Error('Enter a URL');
-    const u = new URL(raw.match(/^https?:\/\//) ? raw : 'https://' + raw);
-    for (const p of readKvRows(apiParams)) u.searchParams.append(resolveVars(p.key), resolveVars(p.value));
-    return u.toString();
+  let scriptsImported = false;
+  function updateScriptBanner() {
+    const b = $('apiScriptBanner'); if (!b) return;
+    b.hidden = !(scriptsImported && !$('apiScriptsEnabled').checked);
   }
-
   function collectRequest() {
+    const gv = (id) => $(id)?.value || '';
     return {
       name: get('apiReqName').trim(),
       method: $('apiMethod').value,
@@ -1279,18 +1412,26 @@
       headers: getKvState(apiHeaders),
       bodyType: $('apiBodyType').value,
       body: get('apiBody'),
-      formData: getKvState(apiFormData),
+      gqlVars: get('apiGqlVars'),
+      formData: getFormState(),
       authType: $('apiAuthType').value,
       auth: {
-        token: $('apiToken')?.value || '',
-        user: $('apiUser')?.value || '',
-        pass: $('apiPass')?.value || '',
-        keyName: $('apiKeyName')?.value || '',
-        keyValue: $('apiKeyValue')?.value || '',
+        token: gv('apiToken'), user: gv('apiUser'), pass: gv('apiPass'), keyName: gv('apiKeyName'), keyValue: gv('apiKeyValue'),
+        keyIn: gv('apiKeyIn') || 'header', prefix: gv('apiOPrefix') || 'Bearer',
+        oauth: { grant: gv('apiOGrant'), tokenUrl: gv('apiOTokenUrl'), clientId: gv('apiOClientId'), clientSecret: gv('apiOClientSecret'), scope: gv('apiOScope'), user: gv('apiOUser'), pass: gv('apiOPass') },
       },
       timeout: parseInt(get('apiTimeout') || '30000', 10) || 30000,
+      followRedirects: $('apiFollowRedirects').checked,
       tests: readTestRows(),
+      scripts: { pre: get('apiPreScript'), test: get('apiTestScript'), enabled: $('apiScriptsEnabled').checked, imported: scriptsImported },
     };
+  }
+  /** collectRequest + in-memory File objects (never persisted). */
+  function collectRequestForSend() {
+    const r = collectRequest();
+    r.formData = readFormRows($('apiFormData'));
+    r.binaryFile = $('apiBinaryFile')?.files?.[0] || null;
+    return r;
   }
 
   function loadRequest(r) {
@@ -1303,20 +1444,27 @@
     $('apiBodyType').value = r.bodyType || 'json';
     $('apiBodyType').dispatchEvent(new Event('change'));
     set('apiBody', r.body || '');
-    setKvRows(apiFormData, r.formData || [], [{key:'',value:'',enabled:true}]);
+    set('apiGqlVars', r.gqlVars || '');
+    setFormRows(r.formData || []);
+    if ($('apiBinaryFile')) $('apiBinaryFile').value = '';
     $('apiAuthType').value = r.authType || 'none';
     renderAuth();
-    if (r.auth) {
-      if ($('apiToken')) $('apiToken').value = r.auth.token || '';
-      if ($('apiUser')) $('apiUser').value = r.auth.user || '';
-      if ($('apiPass')) $('apiPass').value = r.auth.pass || '';
-      if ($('apiKeyName')) $('apiKeyName').value = r.auth.keyName || '';
-      if ($('apiKeyValue')) $('apiKeyValue').value = r.auth.keyValue || '';
-    }
-    if (r.timeout) set('apiTimeout', String(r.timeout));
+    const a = r.auth || {}; const oa = a.oauth || {};
+    const put = (id, v) => { const el = $(id); if (el && v !== undefined && v !== null && v !== '') el.value = v; };
+    put('apiToken', a.token); put('apiUser', a.user); put('apiPass', a.pass); put('apiKeyName', a.keyName); put('apiKeyValue', a.keyValue); put('apiKeyIn', a.keyIn); put('apiOPrefix', a.prefix);
+    put('apiOGrant', oa.grant); put('apiOTokenUrl', oa.tokenUrl); put('apiOClientId', oa.clientId); put('apiOClientSecret', oa.clientSecret); put('apiOScope', oa.scope); put('apiOUser', oa.user); put('apiOPass', oa.pass);
+    set('apiTimeout', String(r.timeout || 30000));
+    $('apiFollowRedirects').checked = r.followRedirects !== false;
     setTestRows(r.tests || []);
+    const sc = r.scripts || {};
+    set('apiPreScript', sc.pre || ''); set('apiTestScript', sc.test || '');
+    scriptsImported = !!sc.imported;
+    $('apiScriptsEnabled').checked = sc.imported ? sc.enabled === true : sc.enabled !== false;
+    updateScriptBanner();
     updateCounts();
+    updateVarHint();
   }
+  $('apiScriptsEnabled')?.addEventListener('change', () => { updateScriptBanner(); syncTabFromUI(); });
 
   // history
   function getHistory() { return loadJson(HISTORY_KEY, []); }
@@ -1327,11 +1475,14 @@
     renderHistory();
   }
   function renderHistory() {
-    const list = getHistory();
+    const all = getHistory();
+    const q = ($('apiHistSearch')?.value || '').trim().toLowerCase();
+    const list = all.map((h, idx) => ({ h, idx })).filter(({ h }) => !q || `${h.method} ${h.url} ${h.status}`.toLowerCase().includes(q));
     const root = $('apiHistoryList');
     root.innerHTML = '';
-    if (!list.length) { root.innerHTML = '<div class="muted small">No requests yet.</div>'; return; }
-    list.forEach((h, idx) => {
+    if (!all.length) { root.innerHTML = '<div class="muted small">No requests yet.</div>'; return; }
+    if (!list.length) { root.innerHTML = '<div class="muted small">No matching history.</div>'; return; }
+    list.forEach(({ h, idx }) => {
       const el = document.createElement('div');
       el.className = 'side-item';
       el.innerHTML = `<span class="method ${h.method.toLowerCase()}">${escapeAttr(h.method)}</span><div style="min-width:0;flex:1"><div class="url">${escapeAttr(h.url || '(no url)')}</div><div class="sub">${escapeAttr(h.status || '')} ${h.when ? new Date(h.when).toLocaleString() : ''}</div></div><button class="side-del" title="Remove">✕</button>`;
@@ -1340,87 +1491,124 @@
       root.appendChild(el);
     });
   }
+  $('apiHistSearch')?.addEventListener('input', () => renderHistory());
   on('apiHistoryClear', () => { saveJson(HISTORY_KEY, []); renderHistory(); });
 
-  // collections
-  function getCollections() { return loadJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]); }
-  function setCollections(v) { saveJson(COL_KEY, v); }
-  function renderCollections() {
-    const cols = getCollections();
-    const root = $('apiCollectionsList');
-    root.innerHTML = '';
-    cols.forEach((col) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'collection-group';
-      const head = document.createElement('div');
-      head.className = 'collection-head';
-      head.innerHTML = `<span style="flex:1">${escapeAttr(col.name)}</span><span class="muted small">${(col.items||[]).length}</span><button class="side-del" data-act="delcol" title="Delete collection">✕</button>`;
-      const items = document.createElement('div');
-      items.className = 'collection-items';
-      (col.items || []).forEach((item, idx) => {
-        const el = document.createElement('div');
-        el.className = 'side-item';
-        el.innerHTML = `<span class="method ${String(item.method||'GET').toLowerCase()}">${escapeAttr(item.method||'GET')}</span><div style="min-width:0;flex:1"><div class="url">${escapeAttr(item.name || item.url || 'Untitled')}</div></div><button class="side-del" title="Remove">✕</button>`;
-        el.addEventListener('click', (e) => { if (e.target.closest('.side-del')) return; loadRequest(item); });
-        el.querySelector('.side-del').addEventListener('click', (e) => { e.stopPropagation(); col.items.splice(idx,1); setCollections(cols); renderCollections(); });
-        items.appendChild(el);
-      });
-      head.addEventListener('click', (e) => {
-        if (e.target.closest('[data-act="delcol"]')) {
-          e.stopPropagation();
-          if (!confirm(`Delete collection "${col.name}"?`)) return;
-          setCollections(getCollections().filter(c => c.id !== col.id));
-          renderCollections();
-          return;
-        }
-        items.hidden = !items.hidden;
-      });
-      wrap.append(head, items);
-      root.appendChild(wrap);
-    });
+  // collections: tree of folders + requests. Rendering, dialogs, import and runner live in js/api-ui.js
+  let apiUi = null;
+  const askText = (title, label, value) => apiUi.askText(title, label, value);
+  const askConfirm = (title, message, okLabel) => apiUi.askConfirm(title, message, okLabel);
+  let idSeq = 0;
+  const newId = (p) => `${p}_${Date.now().toString(36)}_${(idSeq++).toString(36)}${Math.random().toString(36).slice(2, 4)}`;
+  function normalizeItems(items) {
+    let changed = false;
+    (items || []).forEach(it => { if (!it.id) { it.id = newId(it.type === 'folder' ? 'fld' : 'req'); changed = true; } if (it.type === 'folder') { it.items = it.items || []; if (normalizeItems(it.items)) changed = true; } });
+    return changed;
   }
-  on('apiNewCollection', () => {
-    const name = prompt('Collection name'); if (!name) return;
-    const cols = getCollections(); cols.push({id:'col_'+Date.now(), name:name.trim(), items:[]}); setCollections(cols); renderCollections();
-  });
-  on('apiSaveReq', () => {
-    const req = redactRequestForStorage(collectRequest());
-    if (!req.name) req.name = req.url || 'Untitled request';
-    const cols = getCollections();
-    let target = cols[0];
-    if (cols.length > 1) {
-      const names = cols.map((c,i) => `${i+1}. ${c.name}`).join('\n');
-      const pick = prompt(`Save to which collection?\n${names}\n\nEnter number:`, '1');
-      const idx = Math.max(1, Math.min(cols.length, parseInt(pick||'1',10)||1)) - 1;
-      target = cols[idx];
-    }
-    target.items.push(req); setCollections(cols); renderCollections(); toast('Request saved');
-  });
-  on('apiExportData', () => {
-    const data = {
-      collections: (getCollections() || []).map(c => ({ ...c, items: (c.items || []).map(redactRequestForStorage) })),
+  function getCollections() {
+    const cols = loadJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]);
+    let changed = false;
+    cols.forEach(c => { if (!c.id) { c.id = newId('col'); changed = true; } if (!c.items) c.items = []; if (normalizeItems(c.items)) changed = true; });
+    if (changed) saveJson(COL_KEY, cols);
+    return cols;
+  }
+  function setCollections(v) { saveJson(COL_KEY, v); }
+  function renderCollections() { apiUi?.renderTree(); }
+  function importDevStudioData(data) {
+    if (Array.isArray(data.collections)) setCollections((data.collections || []).map(redactCollectionForStorage));
+    if (Array.isArray(data.environments)) setEnvs(data.environments);
+    if (Array.isArray(data.history)) saveJson(HISTORY_KEY, (data.history || []).slice(0,50).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })));
+    scrubStoredApiData();
+    renderCollections(); renderHistory(); renderEnvSelects();
+  }
+  function exportDevStudioData() {
+    return {
+      collections: (getCollections() || []).map(redactCollectionForStorage),
       environments: getEnvs(),
+      globals: getGlobals(),
       history: (getHistory() || []).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })),
       exportedAt: new Date().toISOString(),
       secretsRedacted: !getStoreSecrets(),
     };
-    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'dev-studio-api.json'; a.click(); URL.revokeObjectURL(a.href);
-  });
-  $('apiImportFile')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      if (Array.isArray(data.collections)) setCollections((data.collections || []).map(c => ({ ...c, items: (c.items || []).map(redactRequestForStorage) })));
-      if (Array.isArray(data.environments)) setEnvs(data.environments);
-      if (Array.isArray(data.history)) saveJson(HISTORY_KEY, (data.history || []).slice(0,50).map(h => ({ ...h, request: redactRequestForStorage(h.request || {}) })));
-      scrubStoredApiData();
-      renderCollections(); renderHistory(); renderEnvSelects(); toast('Imported');
-    } catch (err) { toast('Import failed: ' + errMsg(err), 'error'); }
-    e.target.value = '';
-  });
+  }
+  /** Headless execution for the Collection Runner (shares the pipeline with Send). */
+  async function runnerExecute(item, { scopes, row, signal }) {
+    const transport = getTransport(loadTransportSettings());
+    scopes.local = row ? { ...row } : {};
+    const scripts = [...item.scripts];
+    const out = await executeRequest(item.req, { scopes, transport, runScript, authChain: item.authChain, scripts, jar: cookieJar, signal, followRedirects: item.req.followRedirects !== false, sendRequest: makeScriptSender(transport, scopes, signal) });
+    saveJar();
+    return { status: out.nr.status, ms: out.nr.ms, tests: out.tests, error: out.scriptError || '', nextRequest: out.nextRequest, logs: out.logs, via: out.nr.via };
+  }
 
   // send
+  const hdr = (nr, name) => (nr.headers.find(([k]) => k.toLowerCase() === name) || [])[1] || '';
+  /** pm.sendRequest host: accepts Postman-style specs ({url, method, header, body:{raw}}) and goes through the active transport. */
+  function makeScriptSender(transport, scopes, signal) {
+    return async (spec) => {
+      const hs = Array.isArray(spec.header) ? spec.header : Object.entries(spec.header || {}).map(([key, value]) => ({ key, value }));
+      const raw = spec.body?.raw;
+      const resolved = buildResolvedRequest({ method: spec.method || 'GET', url: spec.url, headers: hs.map(h => ({ key: h.key, value: h.value, enabled: true })), bodyType: raw ? 'text' : 'none', body: raw || '' }, { vars: mergeVars(scopes.globals, scopes.collection, scopes.environment, scopes.local) });
+      const nr = await transport.send(resolved, { signal });
+      return { code: nr.status, status: nr.statusText, headers: nr.headers, body: new TextDecoder().decode(nr.bodyBuf), responseTime: nr.ms };
+    };
+  }
+
+  // ---- unresolved {{variable}} hint under the URL bar ----
+  function updateVarHint() {
+    const el = $('apiVarHint'); if (!el) return;
+    const un = new Set(); let vars = {};
+    try { vars = currentVars(); } catch { /* storage unavailable */ }
+    const texts = [get('apiUrl'), ...getKvState(apiParams).filter(r => r.enabled).flatMap(r => [r.key, r.value]), ...getKvState(apiHeaders).filter(r => r.enabled).flatMap(r => [r.key, r.value]), get('apiBody')];
+    texts.forEach(t => resolveText(t || '', vars, un));
+    el.hidden = !un.size;
+    if (un.size) el.textContent = `Unresolved variable${un.size > 1 ? 's' : ''}: ${[...un].map(k => `{{${k}}}`).join(', ')} (define in Env or the collection)`;
+  }
+  ['apiUrl', 'apiBody'].forEach(id => $(id)?.addEventListener('input', updateVarHint));
+  ['apiPanel-params', 'apiPanel-headers'].forEach(id => $(id)?.addEventListener('input', updateVarHint));
+  $('apiEnvActive')?.addEventListener('change', updateVarHint);
+
+  // ---- response Preview (HTML in a script-less, network-less sandboxed iframe; images via blob URL) ----
+  let previewUrl = '';
+  function renderPreview(contentType, bodyText, bodyBuf) {
+    const box = $('apiResPreview'); if (!box) return;
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+    box.innerHTML = '';
+    const ct = (contentType || '').toLowerCase();
+    if (ct.includes('text/html') && bodyText) {
+      const f = document.createElement('iframe');
+      f.setAttribute('sandbox', ''); f.referrerPolicy = 'no-referrer'; f.title = 'Response preview';
+      f.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'">${bodyText}`;
+      box.appendChild(f);
+    } else if (/^image\/(png|jpe?g|gif|webp|bmp|x-icon)/.test(ct) && bodyBuf?.byteLength) {
+      previewUrl = URL.createObjectURL(new Blob([bodyBuf], { type: ct.split(';')[0] }));
+      const img = document.createElement('img'); img.src = previewUrl; img.alt = 'Response image'; box.appendChild(img);
+    } else box.innerHTML = '<span class="muted small">No preview for this content type (HTML and common images are supported).</span>';
+  }
+
+  // ---- fix bar: offered when Direct fails with the opaque browser error ----
+  function showFixBar(show, msg) { const b = $('apiFixBar'); if (!b) return; b.hidden = !show; if (show) $('apiFixMsg').textContent = msg; }
+  $('apiFixAgent')?.addEventListener('click', async () => {
+    const s = loadTransportSettings();
+    $('apiFixMsg').textContent = 'Looking for a local agent…';
+    const found = await detectAgent(s.agentUrl);
+    saveTransportSettings({ ...s, mode: 'agent' });
+    apiUi?.refreshTransport();
+    $$('.api-tab[data-api-tab]').find(t => t.dataset.apiTab === 'settings')?.click();
+    if (found === 'absent') { $('apiFixMsg').textContent = 'No agent found at ' + s.agentUrl + '. Run `npm run agent`, then paste its token in Settings and Send again.'; apiLog.info('agent not found'); }
+    else { $('apiFixMsg').textContent = 'Agent found. Paste its token in Settings → Transport, then Send again.'; $('apiAgentToken')?.focus(); apiLog.info('agent detected', { state: found }); }
+  });
+
+  let lastScriptTests = [];
+  function renderConsole(logs) {
+    const el = $('apiConsole'); if (!el) return;
+    el.textContent = logs.length ? logs.map(l => `[${l.level}] ${l.source ? l.source + ': ' : ''}${l.text}`).join('\n') : 'No console output.';
+    const c = $('count-console'); if (c) c.textContent = logs.length ? `(${logs.length})` : '';
+  }
+  function renderResCookies(setCookies) {
+    const el = $('apiResCookies'); if (el) el.textContent = setCookies?.length ? setCookies.join('\n') : 'No cookies in this response (or they are hidden by the browser on the Direct transport).';
+  }
+
   on('apiSend', async () => {
     const outHeaders = $('apiResHeaders');
     const meta = $('apiResMeta');
@@ -1433,60 +1621,42 @@
     meta.innerHTML = '';
     $('apiResBody').textContent = 'Loading...';
     setApiStatusHint('Sending...', 'loading');
+    showFixBar(false);
 
     let controller = null;
     let timer = null;
     let timedOut = false;
+    const settings = loadTransportSettings();
     try {
-      const url = buildUrl();
-      const method = $('apiMethod').value;
-      const headers = {};
-      for (const h of readKvRows(apiHeaders)) headers[resolveVars(h.key)] = resolveVars(h.value);
-
-      const authType = $('apiAuthType').value;
-      if (authType === 'bearer') {
-        const tok = resolveVars($('apiToken')?.value?.trim() || '');
-        if (tok) headers['Authorization'] = 'Bearer ' + tok;
-      } else if (authType === 'basic') {
-        headers['Authorization'] = 'Basic ' + btoa(resolveVars($('apiUser')?.value || '') + ':' + resolveVars($('apiPass')?.value || ''));
-      } else if (authType === 'apikey') {
-        const n = resolveVars($('apiKeyName')?.value?.trim() || ''); const v = resolveVars($('apiKeyValue')?.value || '');
-        if (n) headers[n] = v;
-      }
-
-      const bodyType = $('apiBodyType').value;
-      let body;
-      if (!['GET','HEAD'].includes(method) && bodyType !== 'none') {
-        if (bodyType === 'formdata') {
-          const fd = new URLSearchParams();
-          for (const p of readKvRows(apiFormData)) fd.append(resolveVars(p.key), resolveVars(p.value));
-          body = fd.toString();
-          if (!headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-        } else {
-          body = resolveVars(get('apiBody'));
-          if (bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-          if (bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-        }
-      }
-
+      const reqModel = collectRequestForSend();
+      const ctx = contextForRef(activeTabRef());
+      const scopes = makeScopes(ctx.col);
+      const scripts = [...ctx.scripts];
+      if (reqModel.scripts && reqModel.scripts.enabled && (reqModel.scripts.pre || reqModel.scripts.test)) scripts.push({ ...reqModel.scripts, label: reqModel.name || 'request' });
       const timeout = Math.max(0, parseInt(get('apiTimeout') || '30000', 10) || 30000);
       controller = new AbortController();
       activeController = controller;
       timer = timeout > 0 ? setTimeout(() => { timedOut = true; controller.abort(); }, timeout) : null;
-      const started = performance.now();
-      const res = await fetch(url, { method, headers, body, mode: 'cors', signal: controller.signal });
+      const transport = getTransport(settings);
+      apiLog.info('send', { via: transport.id, method: reqModel.method, scripts: scripts.length, tab: requestTabId });
+      const out = await executeRequest(reqModel, {
+        scopes, transport, runScript, authChain: ctx.authChain, scripts, jar: cookieJar, signal: controller.signal,
+        followRedirects: $('apiFollowRedirects').checked, sendRequest: makeScriptSender(transport, scopes, controller.signal),
+      });
       if (!isCurrentApiRequest(requestToken, requestTabId)) return;
-      const ms = Math.round(performance.now() - started);
-      const contentType = res.headers.get('content-type') || '';
-      const bodyBuf = await res.arrayBuffer();
-      if (!isCurrentApiRequest(requestToken, requestTabId)) return;
+      persistScopes(scopes, ctx.col); saveJar(); apiUi?.renderCookies();
+      const { nr, resolved } = out;
+      const { method, url } = resolved;
+      const ms = nr.ms;
+      const contentType = hdr(nr, 'content-type');
+      const bodyBuf = nr.bodyBuf;
       const bytes = bodyBuf.byteLength;
-      let headersText = [...res.headers.entries()].map(([k,v]) => `${k}: ${v}`).join('\n');
-      const headersRestricted = !headersText && res.type === 'opaque';
+      let headersText = nr.headers.map(([k, v]) => `${k}: ${v}`).join('\n');
+      const headersRestricted = !headersText && nr.opaque;
       if (!headersText) headersText = headersRestricted ? '(headers unavailable — CORS-limited/opaque response)' : '(no headers)';
 
       const isHead = method === 'HEAD';
-      const noBody = isHead || res.status === 204 || res.status === 205 || bytes === 0;
+      const noBody = isHead || nr.status === 204 || nr.status === 205 || bytes === 0;
       let bodyText = '';
       let binary = false;
       if (!noBody) {
@@ -1512,7 +1682,7 @@
       apiLastIsJson = isJson;
       apiLastIsBinary = binary;
       apiLastHeaders = headersText;
-      apiLastStatus = res.status;
+      apiLastStatus = nr.status;
       apiLastTimeMs = ms;
       apiLastContentType = contentType;
       apiLastBodyBytes = bytes;
@@ -1520,7 +1690,7 @@
       apiBodyPreviewLimit = API_BODY_PREVIEW_CHARS;
 
       if (noBody) {
-        apiLastBodyNote = isHead ? 'No body (HEAD request).' : (res.status === 204 || res.status === 205 ? `No body (HTTP ${res.status}).` : 'Empty response body.');
+        apiLastBodyNote = isHead ? 'No body (HEAD request).' : (nr.status === 204 || nr.status === 205 ? `No body (HTTP ${nr.status}).` : 'Empty response body.');
         apiLastBodyRaw = ''; apiLastBodyPretty = ''; apiLastBody = '';
       } else if (binary) {
         apiLastBodyNote = `Binary/unsupported content${contentType ? ` (${contentType})` : ''}. Preview not shown; use Download.`;
@@ -1532,28 +1702,45 @@
       const filterInput = $('apiResFilter');
       if (filterInput) filterInput.value = '';
       renderApiBodyView();
-      const ok = res.ok;
-      setApiStatusHint(`${res.status} ${res.statusText || ''}`.trim() || `HTTP ${res.status}`, ok ? 'ok' : 'error');
+      outHeaders.textContent = headersText;
+      renderResCookies(nr.setCookies);
+      renderPreview(contentType, bodyText, bodyBuf);
+      showFixBar(false);
+      lastScriptTests = out.tests || [];
+      renderConsole(out.logs || []);
+      const ok = nr.status >= 200 && nr.status < 300;
+      const statusText = `${nr.status} ${nr.statusText || ''}`.trim();
+      setApiStatusHint(statusText || `HTTP ${nr.status}`, ok ? 'ok' : 'error');
       const pills = [
-        { cls: ok ? 'ok' : 'err', text: `${res.status} ${res.statusText || ''}`.trim() },
+        { cls: ok ? 'ok' : 'err', text: statusText },
         { text: `${ms} ms` },
         { text: fmtBytes(bytes) },
       ];
       if (contentType) pills.push({ text: contentType });
+      pills.push({ text: `via ${nr.via}` });
+      if (nr.redirected) pills.push({ text: 'redirected' });
       if (noBody) pills.push({ text: isHead ? 'HEAD/no body' : 'No body' });
       if (binary) pills.push({ cls: 'warn', text: 'Binary/unsupported' });
       if (headersRestricted) pills.push({ cls: 'warn', text: 'CORS-limited headers' });
+      if (resolved.warnings.length) pills.push({ cls: 'warn', text: resolved.warnings[0].slice(0, 70) });
+      const forbidden = settings.mode === 'direct' ? forbiddenHeadersIn(resolved.headers) : [];
+      if (forbidden.length) pills.push({ cls: 'warn', text: `Browser ignores: ${forbidden.join(', ')}` });
+      if (out.scriptError) pills.push({ cls: 'err', text: `Script error: ${out.scriptError.slice(0, 80)}` });
       setApiResMeta(pills);
-      addHistory({ method, url, status: res.status, when: Date.now(), request: reqSnapshot });
-      if (!ok) setStatus(`HTTP ${res.status}`, 'error'); else setStatus(`HTTP ${res.status} (${ms} ms)`, 'ok');
+      addHistory({ method, url, status: nr.status, when: Date.now(), request: reqSnapshot });
+      if (!ok) setStatus(`HTTP ${nr.status}`, 'error'); else setStatus(`HTTP ${nr.status} (${ms} ms)`, 'ok');
       runApiTests();
     } catch (e) {
       if (!isCurrentApiRequest(requestToken, requestTabId)) return;
       const aborted = e?.name === 'AbortError';
       const canceled = aborted && !!activeCancelReason;
       const timeoutHit = aborted && timedOut && !canceled;
-      const label = canceled ? 'Canceled' : timeoutHit ? 'Timeout' : 'Network / CORS error';
-      const msg = canceled ? activeCancelReason : timeoutHit ? 'Request timed out' : (e?.message ? e.message : String(e));
+      const raw = e?.message ? e.message : String(e);
+      const invalid = /Enter a URL|Invalid URL|^Invalid request/i.test(raw);
+      const label = canceled ? 'Canceled' : timeoutHit ? 'Timeout' : invalid ? 'Invalid request' : 'Network / CORS error';
+      const msg = canceled ? activeCancelReason : timeoutHit ? 'Request timed out' : failureHint(e, settings.mode);
+      apiLog.warn('send failed', { label, via: settings.mode, error: raw });
+      showFixBar(!canceled && !timeoutHit && settings.mode === 'direct' && isOpaqueNetworkError(e), 'The server may be down, or the browser blocked the request (CORS). The browser cannot tell which.');
       clearApiResponseState(label, canceled ? 'warn' : 'error');
       apiLastBodyRaw = msg; apiLastBody = msg;
       apiLastBodyNote = canceled ? '' : 'Request did not return a readable response body.';
@@ -1587,47 +1774,38 @@
   });
 
   function buildCurrentRequestResolved() {
-    const req = collectRequest();
-    let url = '';
-    try { url = buildUrl(); } catch { url = req.url || 'https://api.example.com'; }
-    const method = req.method;
-    const headers = {};
-    for (const h of readKvRows(apiHeaders)) headers[resolveVars(h.key)] = resolveVars(h.value);
-    const authType = $('apiAuthType').value;
-    if (authType === 'bearer') { const tok = resolveVars($('apiToken')?.value?.trim()||''); if (tok) headers['Authorization'] = 'Bearer ' + tok; }
-    else if (authType === 'basic') headers['Authorization'] = 'Basic ' + btoa(resolveVars($('apiUser')?.value||'') + ':' + resolveVars($('apiPass')?.value||''));
-    else if (authType === 'apikey') { const n = resolveVars($('apiKeyName')?.value?.trim()||''); if (n) headers[n] = resolveVars($('apiKeyValue')?.value||''); }
-    let body = '';
-    if (!['GET','HEAD'].includes(method) && req.bodyType !== 'none') {
-      if (req.bodyType === 'formdata') {
-        const fd = new URLSearchParams(); for (const p of readKvRows(apiFormData)) fd.append(resolveVars(p.key), resolveVars(p.value)); body = fd.toString();
-        if (!headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-      } else {
-        body = resolveVars(get('apiBody'));
-        if (req.bodyType === 'json' && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-        if (req.bodyType === 'form' && !headers['Content-Type']) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-      }
-    }
-    return { method, url, headers, body };
+    const ctx = contextForRef(activeTabRef());
+    const sc = makeScopes(ctx.col);
+    let r;
+    try { r = buildResolvedRequest(collectRequestForSend(), { vars: mergeVars(sc.globals, sc.collection, sc.environment, sc.local), authChain: ctx.authChain }); }
+    catch { r = buildResolvedRequest({ ...collectRequest(), url: 'https://api.example.com' }, {}); }
+    return r;
   }
 
   function generateCode(lang) {
-    const { method, url, headers, body } = buildCurrentRequestResolved();
-    const escS = (v) => String(v).replace(/\\/g, '\\\\').replace(/'/g, "'\\''");
+    const r = buildCurrentRequestResolved();
+    const { method, url, headers, body } = r;
+    const escS = (v) => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     if (lang === 'fetch') {
+      if (r.bodyKind === 'multipart') {
+        const fields = r.formParts.map(p => p.type === 'file' ? `form.append('${escS(p.key)}', fileInput.files[0]); // ${p.value || 'select a file'}` : `form.append('${escS(p.key)}', '${escS(p.value)}');`).join('\n');
+        return `const form = new FormData();\n${fields}\n\nconst res = await fetch('${escS(url)}', { method: '${method}', headers: ${JSON.stringify(headers, null, 2)}, body: form });\nconsole.log(res.status, await res.text());`;
+      }
       const opt = { method, headers };
       if (body) opt.body = body;
       return `const res = await fetch('${escS(url)}', ${JSON.stringify(opt, null, 2)});\nconst data = await res.text();\nconsole.log(res.status, data);`;
     }
     if (lang === 'python') {
       const hdr = JSON.stringify(headers, null, 2);
+      if (r.bodyKind === 'multipart') {
+        const data = JSON.stringify(Object.fromEntries(r.formParts.filter(p => p.type !== 'file').map(p => [p.key, p.value])), null, 2);
+        const files = r.formParts.filter(p => p.type === 'file').map(p => `    ${JSON.stringify(p.key)}: open(${JSON.stringify(p.value || 'file.bin')}, 'rb'),`).join('\n');
+        return `import requests\n\nres = requests.request(\n    ${JSON.stringify(method)},\n    ${JSON.stringify(url)},\n    headers=${hdr},\n    data=${data},\n    files={\n${files}\n    },\n    timeout=30,\n)\nprint(res.status_code)\nprint(res.text)`;
+      }
       const bodyArg = body ? `,\n    data=${JSON.stringify(body)}` : '';
       return `import requests\n\nres = requests.request(\n    ${JSON.stringify(method)},\n    ${JSON.stringify(url)},\n    headers=${hdr}${bodyArg},\n    timeout=30,\n)\nprint(res.status_code)\nprint(res.text)`;
     }
-    const lines = [`curl -X ${method} '${escS(url)}'`];
-    Object.entries(headers).forEach(([k,v]) => lines.push(`  -H '${escS(k)}: ${escS(v)}'`));
-    if (body) lines.push(`  --data '${escS(body)}'`);
-    return lines.join(' \\\n');
+    return toCurl({ method, url, headers, body, formParts: r.bodyKind === 'multipart' ? r.formParts : null });
   }
 
   on('apiCodeBtn', () => {
@@ -1702,18 +1880,35 @@
     setTabs(tabs);
   }
   function syncTabFromUI() { saveActiveTab(); renderReqTabs(); }
+  function activeTabRef() { return getTabs().find(t => t.id === activeTabId)?.ref || null; }
+  function setActiveTabRef(ref) { const tabs = getTabs(); const t = tabs.find(x => x.id === activeTabId); if (t) { t.ref = ref; setTabs(tabs); } }
+  /** Open a request in a tab (reusing the tab already bound to the same saved item, if any). */
+  function openRequestInTab(req, ref) {
+    cancelActiveRequest('Canceled — switched tab');
+    saveActiveTab();
+    const tabs = getTabs();
+    let tab = ref && tabs.find(t => t.ref && t.ref.itemId === ref.itemId);
+    if (!tab) { tab = newTabData(JSON.parse(JSON.stringify(req))); if (ref) tab.ref = ref; tabs.push(tab); setTabs(tabs); }
+    activeTabId = tab.id; localStorage.setItem('devstudio.api.activeTab', activeTabId);
+    clearApiResponseState(); loadRequest(tab.req); renderReqTabs();
+  }
   on('apiNewTab', () => { cancelActiveRequest('Canceled — new tab'); saveActiveTab(); const tabs = getTabs(); const t = newTabData({method:'GET',url:'',params:[{key:'',value:'',enabled:true}],headers:[{key:'Accept',value:'application/json',enabled:true}],bodyType:'json',body:'',formData:[],authType:'none',auth:{},timeout:30000,name:''}); tabs.push(t); setTabs(tabs); activeTabId = t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); clearApiResponseState(); loadRequest(t.req); renderReqTabs(); });
   on('apiDupReq', () => { cancelActiveRequest('Canceled — duplicated tab'); saveActiveTab(); const tabs = getTabs(); const cur = tabs.find(x=>x.id===activeTabId); const t = newTabData(JSON.parse(JSON.stringify(cur?.req || collectRequest()))); t.name = (t.req.name || 'Request') + ' copy'; tabs.push(t); setTabs(tabs); activeTabId=t.id; localStorage.setItem('devstudio.api.activeTab', activeTabId); clearApiResponseState(); loadRequest(t.req); renderReqTabs(); });
 
   // save active tab when key fields change
-  ['apiReqName','apiUrl','apiMethod','apiBody','apiBodyType','apiAuthType','apiTimeout'].forEach(id => {
+  ['apiReqName','apiUrl','apiMethod','apiBody','apiBodyType','apiAuthType','apiTimeout','apiPreScript','apiTestScript','apiGqlVars','apiFollowRedirects'].forEach(id => {
     const el = $(id); if (!el) return;
     el.addEventListener('change', syncTabFromUI);
     el.addEventListener('input', () => { clearTimeout(el._tabTimer); el._tabTimer = setTimeout(syncTabFromUI, 400); });
   });
 
-  // override tab selection to keep active tab in sync
-  const _oldRenderReqTabs = renderReqTabs;
+
+  // headers/params/auth/form rows are created dynamically: delegate so edits persist into the active tab
+  ['apiPanel-params', 'apiPanel-headers', 'apiPanel-auth'].forEach(id => {
+    const el = $(id); if (!el) return;
+    el.addEventListener('input', () => { clearTimeout(el._tabTimer); el._tabTimer = setTimeout(syncTabFromUI, 400); });
+    el.addEventListener('change', () => { clearTimeout(el._tabTimer); el._tabTimer = setTimeout(syncTabFromUI, 100); });
+  });
 
   const secretToggle = $('apiStoreSecrets');
   if (secretToggle) {
@@ -1728,8 +1923,9 @@
       toast(getStoreSecrets() ? 'Raw secrets will be stored/exported on this browser' : 'Stored API secrets redacted', getStoreSecrets() ? 'warn' : 'ok');
     });
   }
-  on('apiClearSecrets', () => {
-    if (!confirm('Clear saved API history, collections, request tabs, and environment variables from this browser?')) return;
+  on('apiClearSecrets', async () => {
+    if (!(await askConfirm('Clear API data', 'Clear saved API history, collections, request tabs, globals, cookies and environment variables from this browser?', 'Clear'))) return;
+    saveJson(GLOBALS_KEY, []); saveJson(COOKIES_KEY, []); cookieJar.clear();
     cancelActiveRequest('Canceled — data cleared');
     saveJson(HISTORY_KEY, []);
     saveJson(COL_KEY, [{id:'col_default', name:'My Collection', items:[]}]);
@@ -1754,9 +1950,20 @@
   if (_active?.req) loadRequest(_active.req);
   renderReqTabs();
 
+  apiUi = initApiUi({
+    $, $$, escapeAttr, toast, setStatus, errMsg, newId, log: createLogger('api-ui'),
+    getCollections, setCollections, getEnvs, setEnvs, getGlobals, setGlobals,
+    collectRequest, loadRequest, syncTabFromUI, openRequestInTab, activeTabRef, setActiveTabRef, getTabs,
+    activeEnvId, setActiveEnv, renderEnvSelects, renderHistory, redactCollectionForStorage, redactRequestForStorage,
+    importDevStudioData, exportDevStudioData, getJar: () => cookieJar, saveJar,
+    makeScopes, persistScopes, runnerExecute, showSideTab, showReqTab: (name) => { $('apiPanel-settings') && $$('.api-tab[data-api-tab]').find(t => t.dataset.apiTab === name)?.click(); },
+    isStoringSecrets: getStoreSecrets,
+  });
+
   renderEnvSelects();
   renderHistory();
   renderCollections();
+  apiUi.renderCookies();
 
   // ---------- init ----------
   const initial = (location.hash || '').replace('#', '') || localStorage.getItem('devstudio.tool') || 'home';
