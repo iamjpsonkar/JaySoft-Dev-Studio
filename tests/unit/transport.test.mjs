@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getTransport, failureHint, serializeBody, detectAgent, isOpaqueNetworkError } from '../../js/transport.js';
+import { getTransport, failureHint, serializeBody, detectAgent, isOpaqueNetworkError, loadTransportSettings, DEFAULT_PROXY_URL } from '../../js/transport.js';
 
 const settings = { mode: 'agent', agentUrl: 'http://127.0.0.1:7878/', agentToken: 'tok', proxyUrl: 'https://proxy.test/send', insecure: true };
 const resolved = (over = {}) => ({ method: 'POST', url: 'https://x.test/a', headers: { 'X-A': '1', 'Content-Type': 'application/json' }, body: '{"a":1}', bodyKind: 'text', formParts: null, timeoutMs: 5000, followRedirects: true, ...over });
@@ -68,4 +68,18 @@ test('detectAgent distinguishes an agent that needs a token from nothing listeni
   assert.equal(await detectAgent('http://127.0.0.1:7878'), 'ready');
   stubFetch(() => { throw new TypeError('Failed to fetch'); });
   assert.equal(await detectAgent('http://127.0.0.1:7878'), 'absent');
+});
+
+test('default transport is the hosted proxy; saved settings still override it', () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  globalThis.sessionStorage = { getItem: () => null, setItem: () => {} };
+  try {
+    const s = loadTransportSettings();
+    assert.equal(s.mode, 'proxy'); assert.equal(s.proxyUrl, DEFAULT_PROXY_URL);
+    assert.equal(DEFAULT_PROXY_URL, 'https://dev-studio-proxy.iamjpsonkar.workers.dev/');
+    store.set('devstudio.api.transport', JSON.stringify({ mode: 'agent' }));
+    const saved = loadTransportSettings();
+    assert.equal(saved.mode, 'agent'); assert.equal(saved.proxyUrl, DEFAULT_PROXY_URL, 'unset fields keep their defaults');
+  } finally { delete globalThis.localStorage; delete globalThis.sessionStorage; }
 });

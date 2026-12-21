@@ -60,7 +60,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Bodies**: JSON, text, urlencoded, real multipart (text + file parts), GraphQL, binary file
 - [x] **Scripts**: pre-request + test scripts with a `pm.*` subset in a sandboxed Worker; imported scripts disabled by default; console + test results tabs
 - [x] **Collection Runner**: collection/folder, iterations, delay, stop-on-failure, CSV/JSON data file, `pm.setNextRequest`, exportable results
-- [x] **Transports** to work around CORS: Direct, Local agent (`agent/`), Browser extension (`extension/`), custom proxy (`agent/cors-worker.js`)
+- [x] **Transports** to work around CORS: Direct, Local agent (`agent/`), Browser extension (`extension/`), custom proxy (`agent/cors-worker.js`, the default transport; see D17)
 - [x] Cookie jar (agent transport), response Cookies / Test results / Console tabs
 
 - [x] Safety/UX: unresolved `{{vars}}` hint under the URL bar; opaque network errors offer a one-click switch to the local agent (with agent detection)

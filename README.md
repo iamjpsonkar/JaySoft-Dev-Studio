@@ -57,6 +57,7 @@ Notes:
 ## Privacy / local storage
 
 - The app is static and runs in your browser. API client requests go from your browser to the target URL (subject to CORS), or via the transport you choose: the local agent / extension on your machine, or **your own** proxy (data then passes through it).
+- **Default transport:** new browsers start on the project's Cloudflare Worker proxy (`https://dev-studio-proxy.iamjpsonkar.workers.dev/`), so API requests and any credentials in them pass through that Worker. It cannot reach localhost or internal hosts; switch the transport to **Local agent** (`npm run agent`) or Direct for those. Already-saved transport settings are not changed.
 - API client data is stored only in browser `localStorage` on this device: request tabs, history, collections, environments, globals and the cookie jar. The local-agent token is kept in `sessionStorage` only.
 - Saved and exported API data keeps values exactly as typed, **including auth secrets and headers (Authorization/Cookie/API keys/tokens)**. Do not share exports that contain real credentials; prefer `{{variables}}` and clear data with **Clear API data** on shared browsers.
 - Use **Clear API data** in the same panel (or clear site data in your browser) to remove stored API data.

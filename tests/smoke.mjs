@@ -94,7 +94,8 @@ async function main() {
   });
 
   await page.goto(base, { waitUntil: 'load' });
-  await page.evaluate(() => localStorage.clear());
+  // The app defaults to the hosted proxy; these tests mock fetch for the direct transport, so pin it.
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('devstudio.api.transport', JSON.stringify({ mode: 'direct' })); });
   await page.reload({ waitUntil: 'load' });
 
   const openTool = async (name) => { await page.click(`[data-tool="${name}"]`); await waitFor(async()=>page.isVisible(`#tool-${name}:not([hidden])`), `tool ${name} not visible`); };

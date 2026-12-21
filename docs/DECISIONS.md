@@ -87,3 +87,8 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 - **Decision:** Remove the `[REDACTED]` masking of auth secrets and sensitive headers in history, collections, request tabs and exports, the opt-in "Store/export raw secrets" toggle, and the send-time guard that blocked requests containing the placeholder. Supersedes D11. The clear-data action stays.
 - **Why:** Requested by the owner: masked values made saved requests unusable until secrets were re-entered.
 - **Consequence:** Credentials are stored in plain text in this browser's localStorage and are included in exports and Postman/Dev Studio data files, so exports must be treated as secret. Values already saved as `[REDACTED]` before this change are now sent literally and must be re-entered once. Debug-log redaction (`js/log.js`) is unrelated and unchanged.
+
+### D17: Default transport is the hosted proxy
+- **Decision:** `DEFAULT_TRANSPORT` is now `mode: 'proxy'` with `proxyUrl` set to the project's Cloudflare Worker (`agent/cors-worker.js`, deployed from `agent/wrangler.jsonc`), instead of `direct`.
+- **Why:** Requested by the owner so the hosted app works without CORS errors out of the box.
+- **Consequence:** For anyone with no saved transport settings, request data (including auth headers) passes through the owner's Worker and counts against its Cloudflare quota; the Worker only accepts the configured origins. It cannot reach internal/private hosts, so those need the local agent. Saved settings still override the default. The smoke test pins `direct` because it mocks `fetch`.
