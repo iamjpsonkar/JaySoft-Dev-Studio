@@ -14,6 +14,10 @@ Newest first. Record what was done, verification, and the current/next state.
 - Fixes found on the way: multipart `formdata` was sent urlencoded; send/code-gen logic was duplicated; header/param edits were not synced into the active tab; search icon overlapped placeholder; smoke test had hardcoded Linux paths.
 - Tests: 35 unit tests (Node 18 and 22) + extended Playwright smoke suite (layout, splitter, cURL paste, import, folders, scripts, runner, agent + extension transports, responsive).
 
+### Follow-up polish (same branch)
+- Block sends that still contain the `[REDACTED]` placeholder; clearer "server down or CORS" message + one-click local-agent switch with detection; unresolved-variable hint; history search; Preview tab; Ctrl/Cmd+Enter / Ctrl/Cmd+S; LICENSE; ESLint config (found and removed dead code); GitHub Actions CI. Unit tests: 37.
+- Deliberately skipped: a Content-Security-Policy (the script runtime needs `unsafe-eval`, which would defeat most of its value), IndexedDB migration, Digest/SigV4/PKCE, WebSocket/SSE, PWA, split of `app.js`.
+
 ### Not done / unverified
 - IndexedDB migration, Digest/SigV4/PKCE auth, YAML OpenAPI, response Preview tab (see ROADMAP).
 - The extension and the agent against a real hosted (https) page were **not** exercised in a real browser here; the agent is covered by an automated Node test against a local server, the extension only by a protocol-level fake in the smoke test.

@@ -1,12 +1,12 @@
 'use strict';
 
 import { createLogger } from './js/log.js';
-import { isCurlCommand, parseCurl, toCurl } from './js/curl.js';
-import { buildResolvedRequest, mergeVars, forbiddenHeadersIn } from './js/build-request.js';
+import { toCurl } from './js/curl.js';
+import { buildResolvedRequest, mergeVars, forbiddenHeadersIn, resolveText } from './js/build-request.js';
 import { executeRequest } from './js/exec.js';
 import { runScript } from './js/script-runner.js';
 import { createJar } from './js/cookies.js';
-import { getTransport, loadTransportSettings, failureHint } from './js/transport.js';
+import { getTransport, loadTransportSettings, saveTransportSettings, failureHint, detectAgent, isOpaqueNetworkError } from './js/transport.js';
 import { initApiUi } from './js/api-ui.js';
 
 (() => {
@@ -842,8 +842,8 @@ import { initApiUi } from './js/api-ui.js';
     });
   }
   setupTabs('.api-tab[data-api-tab]', 'apiPanel-', 'apiTab');
-  const RES_TABS = ['body', 'headers', 'cookies', 'tests', 'console'];
-  const resWrap = { body: 'apiResBodyWrap', headers: 'apiResHeadersWrap', cookies: 'apiResCookiesWrap', tests: 'apiResTestsWrap', console: 'apiResConsoleWrap' };
+  const RES_TABS = ['body', 'headers', 'preview', 'cookies', 'tests', 'console'];
+  const resWrap = { body: 'apiResBodyWrap', headers: 'apiResHeadersWrap', preview: 'apiResPreviewWrap', cookies: 'apiResCookiesWrap', tests: 'apiResTestsWrap', console: 'apiResConsoleWrap' };
   function showResTab(name) {
     $$('.api-tab[data-res-tab]').forEach(t => t.classList.toggle('active', t.dataset.resTab === name));
     RES_TABS.forEach(n => { const el = $(resWrap[n]); if (el) el.hidden = n !== name; });
@@ -1241,15 +1241,6 @@ import { initApiUi } from './js/api-ui.js';
     envs = envs.filter(e => e.id !== id); setEnvs(envs); setActiveEnv(envs[0].id); renderEnvSelects();
   });
 
-  function resolveVars(str) {
-    if (typeof str !== 'string') return str;
-    const envs = getEnvs();
-    const env = envs.find(e => e.id === activeEnvId()) || envs[0];
-    const map = {};
-    (env?.vars || []).forEach(v => { if (v.enabled !== false && v.key) map[v.key] = v.value; });
-    return str.replace(/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g, (_, k) => Object.prototype.hasOwnProperty.call(map, k) ? map[k] : `{{${k}}}`);
-  }
-
   // ---- variable scopes (globals < collection < environment < local) ----
   const GLOBALS_KEY = 'devstudio.api.globals';
   const COOKIES_KEY = 'devstudio.api.cookies';
@@ -1348,7 +1339,6 @@ import { initApiUi } from './js/api-ui.js';
     }
     const tests = readTestRows();
     const res = [];
-    let pass = 0;
     const body = apiLastBody || '';
     const headers = apiLastHeaders || '';
     let json = null;
@@ -1376,7 +1366,6 @@ import { initApiUi } from './js/api-ui.js';
         for (const p of parts) { if (cur && typeof cur === 'object' && p in cur) cur = cur[p]; else { ok = false; break; } }
         msg = `JSON has "${val}"`;
       }
-      if (ok) pass++;
       res.push({ ok, msg });
     }
     const scriptRes = (lastScriptTests || []).map(t => ({ ok: t.pass, msg: `${t.name}${t.error ? ` — ${t.error}` : ''}` }));
@@ -1473,6 +1462,7 @@ import { initApiUi } from './js/api-ui.js';
     $('apiScriptsEnabled').checked = sc.imported ? sc.enabled === true : sc.enabled !== false;
     updateScriptBanner();
     updateCounts();
+    updateVarHint();
   }
   $('apiScriptsEnabled')?.addEventListener('change', () => { updateScriptBanner(); syncTabFromUI(); });
 
@@ -1485,11 +1475,14 @@ import { initApiUi } from './js/api-ui.js';
     renderHistory();
   }
   function renderHistory() {
-    const list = getHistory();
+    const all = getHistory();
+    const q = ($('apiHistSearch')?.value || '').trim().toLowerCase();
+    const list = all.map((h, idx) => ({ h, idx })).filter(({ h }) => !q || `${h.method} ${h.url} ${h.status}`.toLowerCase().includes(q));
     const root = $('apiHistoryList');
     root.innerHTML = '';
-    if (!list.length) { root.innerHTML = '<div class="muted small">No requests yet.</div>'; return; }
-    list.forEach((h, idx) => {
+    if (!all.length) { root.innerHTML = '<div class="muted small">No requests yet.</div>'; return; }
+    if (!list.length) { root.innerHTML = '<div class="muted small">No matching history.</div>'; return; }
+    list.forEach(({ h, idx }) => {
       const el = document.createElement('div');
       el.className = 'side-item';
       el.innerHTML = `<span class="method ${h.method.toLowerCase()}">${escapeAttr(h.method)}</span><div style="min-width:0;flex:1"><div class="url">${escapeAttr(h.url || '(no url)')}</div><div class="sub">${escapeAttr(h.status || '')} ${h.when ? new Date(h.when).toLocaleString() : ''}</div></div><button class="side-del" title="Remove">✕</button>`;
@@ -1498,6 +1491,7 @@ import { initApiUi } from './js/api-ui.js';
       root.appendChild(el);
     });
   }
+  $('apiHistSearch')?.addEventListener('input', () => renderHistory());
   on('apiHistoryClear', () => { saveJson(HISTORY_KEY, []); renderHistory(); });
 
   // collections: tree of folders + requests. Rendering, dialogs, import and runner live in js/api-ui.js
@@ -1560,6 +1554,51 @@ import { initApiUi } from './js/api-ui.js';
     };
   }
 
+  // ---- unresolved {{variable}} hint under the URL bar ----
+  function updateVarHint() {
+    const el = $('apiVarHint'); if (!el) return;
+    const un = new Set(); let vars = {};
+    try { vars = currentVars(); } catch { /* storage unavailable */ }
+    const texts = [get('apiUrl'), ...getKvState(apiParams).filter(r => r.enabled).flatMap(r => [r.key, r.value]), ...getKvState(apiHeaders).filter(r => r.enabled).flatMap(r => [r.key, r.value]), get('apiBody')];
+    texts.forEach(t => resolveText(t || '', vars, un));
+    el.hidden = !un.size;
+    if (un.size) el.textContent = `Unresolved variable${un.size > 1 ? 's' : ''}: ${[...un].map(k => `{{${k}}}`).join(', ')} (define in Env or the collection)`;
+  }
+  ['apiUrl', 'apiBody'].forEach(id => $(id)?.addEventListener('input', updateVarHint));
+  ['apiPanel-params', 'apiPanel-headers'].forEach(id => $(id)?.addEventListener('input', updateVarHint));
+  $('apiEnvActive')?.addEventListener('change', updateVarHint);
+
+  // ---- response Preview (HTML in a script-less, network-less sandboxed iframe; images via blob URL) ----
+  let previewUrl = '';
+  function renderPreview(contentType, bodyText, bodyBuf) {
+    const box = $('apiResPreview'); if (!box) return;
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+    box.innerHTML = '';
+    const ct = (contentType || '').toLowerCase();
+    if (ct.includes('text/html') && bodyText) {
+      const f = document.createElement('iframe');
+      f.setAttribute('sandbox', ''); f.referrerPolicy = 'no-referrer'; f.title = 'Response preview';
+      f.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'">${bodyText}`;
+      box.appendChild(f);
+    } else if (/^image\/(png|jpe?g|gif|webp|bmp|x-icon)/.test(ct) && bodyBuf?.byteLength) {
+      previewUrl = URL.createObjectURL(new Blob([bodyBuf], { type: ct.split(';')[0] }));
+      const img = document.createElement('img'); img.src = previewUrl; img.alt = 'Response image'; box.appendChild(img);
+    } else box.innerHTML = '<span class="muted small">No preview for this content type (HTML and common images are supported).</span>';
+  }
+
+  // ---- fix bar: offered when Direct fails with the opaque browser error ----
+  function showFixBar(show, msg) { const b = $('apiFixBar'); if (!b) return; b.hidden = !show; if (show) $('apiFixMsg').textContent = msg; }
+  $('apiFixAgent')?.addEventListener('click', async () => {
+    const s = loadTransportSettings();
+    $('apiFixMsg').textContent = 'Looking for a local agent…';
+    const found = await detectAgent(s.agentUrl);
+    saveTransportSettings({ ...s, mode: 'agent' });
+    apiUi?.refreshTransport();
+    $$('.api-tab[data-api-tab]').find(t => t.dataset.apiTab === 'settings')?.click();
+    if (found === 'absent') { $('apiFixMsg').textContent = 'No agent found at ' + s.agentUrl + '. Run `npm run agent`, then paste its token in Settings and Send again.'; apiLog.info('agent not found'); }
+    else { $('apiFixMsg').textContent = 'Agent found. Paste its token in Settings → Transport, then Send again.'; $('apiAgentToken')?.focus(); apiLog.info('agent detected', { state: found }); }
+  });
+
   let lastScriptTests = [];
   function renderConsole(logs) {
     const el = $('apiConsole'); if (!el) return;
@@ -1582,6 +1621,7 @@ import { initApiUi } from './js/api-ui.js';
     meta.innerHTML = '';
     $('apiResBody').textContent = 'Loading...';
     setApiStatusHint('Sending...', 'loading');
+    showFixBar(false);
 
     let controller = null;
     let timer = null;
@@ -1664,6 +1704,8 @@ import { initApiUi } from './js/api-ui.js';
       renderApiBodyView();
       outHeaders.textContent = headersText;
       renderResCookies(nr.setCookies);
+      renderPreview(contentType, bodyText, bodyBuf);
+      showFixBar(false);
       lastScriptTests = out.tests || [];
       renderConsole(out.logs || []);
       const ok = nr.status >= 200 && nr.status < 300;
@@ -1694,10 +1736,11 @@ import { initApiUi } from './js/api-ui.js';
       const canceled = aborted && !!activeCancelReason;
       const timeoutHit = aborted && timedOut && !canceled;
       const raw = e?.message ? e.message : String(e);
-      const invalid = /Enter a URL|Invalid URL/i.test(raw);
+      const invalid = /Enter a URL|Invalid URL|^Invalid request/i.test(raw);
       const label = canceled ? 'Canceled' : timeoutHit ? 'Timeout' : invalid ? 'Invalid request' : 'Network / CORS error';
       const msg = canceled ? activeCancelReason : timeoutHit ? 'Request timed out' : failureHint(e, settings.mode);
       apiLog.warn('send failed', { label, via: settings.mode, error: raw });
+      showFixBar(!canceled && !timeoutHit && settings.mode === 'direct' && isOpaqueNetworkError(e), 'The server may be down, or the browser blocked the request (CORS). The browser cannot tell which.');
       clearApiResponseState(label, canceled ? 'warn' : 'error');
       apiLastBodyRaw = msg; apiLastBody = msg;
       apiLastBodyNote = canceled ? '' : 'Request did not return a readable response body.';

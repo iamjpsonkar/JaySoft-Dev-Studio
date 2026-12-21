@@ -5,6 +5,17 @@ import { buildResolvedRequest, mergeVars } from './build-request.js';
 import { createLogger } from './log.js';
 const log = createLogger('exec');
 
+export const REDACTED_MARK = '[REDACTED]';
+/** Where a resolved request still carries the storage placeholder (a saved secret that was never re-entered). */
+export function findRedacted(r) {
+  const hits = [];
+  if (r.url.includes(REDACTED_MARK)) hits.push('URL');
+  for (const [k, v] of Object.entries(r.headers || {})) if (String(v).includes(REDACTED_MARK)) hits.push(`header "${k}"`);
+  if (typeof r.body === 'string' && r.body.includes(REDACTED_MARK)) hits.push('body');
+  for (const p of r.formParts || []) if (p.type !== 'file' && String(p.value).includes(REDACTED_MARK)) hits.push(`form field "${p.key}"`);
+  return hits;
+}
+
 const decodeText = (buf) => { try { return new TextDecoder().decode(buf); } catch { return ''; } };
 
 /** Normalized transport response -> the shape scripts see. */
@@ -59,6 +70,11 @@ export async function executeRequest(req, env) {
 
   await runPhase('pre');
   const resolved = buildResolvedRequest(working, { vars: mergeVars(scopes.globals, scopes.collection, scopes.environment, scopes.local), authChain: env.authChain });
+  const redacted = findRedacted(resolved);
+  if (redacted.length) {
+    log.warn('blocked send: redacted placeholder present', { where: redacted });
+    throw new Error(`Invalid request: ${redacted.join(', ')} still contains "${REDACTED_MARK}" (secrets are not saved by default). Re-enter the value or use a {{variable}}.`);
+  }
   resolved.timeoutMs = working.timeout || 30000;
   resolved.followRedirects = env.followRedirects !== false;
   if (env.jar && transport.id !== 'direct' && !Object.keys(resolved.headers).some((k) => k.toLowerCase() === 'cookie')) {

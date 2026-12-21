@@ -85,6 +85,7 @@ async function main() {
       }
       if (opts.signal?.aborted) { const e = new Error('Aborted'); e.name='AbortError'; throw e; }
       if (mode === 'network') throw new TypeError('Failed to fetch');
+      if (mode === 'html') return new Response('<h1>Hi</h1><script>window.x=1</script>', { status: 200, headers: { 'content-type': 'text/html' } });
       if (mode === 'timeout') return await new Promise((_, rej) => { opts.signal?.addEventListener('abort', () => { const e=new Error('Aborted'); e.name='AbortError'; rej(e); }, {once:true}); });
       if (mode === 'cors') return jsonRes('{"ok":true}', 200, {'content-type':'application/json'});
       if (mode === 'http500') return jsonRes(JSON.stringify({error:'boom'}), 500);
@@ -393,6 +394,52 @@ async function main() {
   await page.selectOption('#apiCodeLang', 'curl');
   await page.click('#apiCodeBtn');
   assert((await text('#apiResBody')).startsWith("curl -X GET 'https://api.example.test/via-agent'"), 'curl snippet');
+
+  // ---------- polish: placeholder guard, unresolved-var hint, fix bar, preview, history search, shortcuts ----------
+  await page.click('#apiNewTab');
+  await page.evaluate(() => { window.__mockApi.mode = 'ok'; });
+  await page.fill('#apiUrl', '{{nope}}/guard');
+  assert((await text('#apiVarHint')).includes('{{nope}}'), 'unresolved variable hint is shown');
+  await page.fill('#apiUrl', 'https://api.example.test/guard');
+  assert(!(await page.isVisible('#apiVarHint')), 'hint disappears when resolved');
+  await page.click('[data-api-tab="auth"]');
+  await page.selectOption('#apiAuthType', 'bearer');
+  await page.fill('#apiToken', '[REDACTED]');
+  const before = await page.evaluate(() => window.__mockApi.lastRequest?.url);
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiStatusMeta')).includes('Invalid request'), 'redacted placeholder blocks the send');
+  assert((await text('#apiResBody')).includes('still contains'), 'explains the placeholder problem');
+  assert((await page.evaluate(() => window.__mockApi.lastRequest?.url)) === before, 'nothing was sent with a placeholder');
+  await page.fill('#apiToken', 'real');
+
+  await page.evaluate(() => { window.__mockApi.mode = 'network'; });
+  await page.click('#apiSend');
+  await waitFor(async () => page.isVisible('#apiFixBar'), 'fix bar appears on opaque network error');
+  assert((await text('#apiResBody')).includes('unreachable'), 'hint mentions the server may be unreachable');
+  await page.click('#apiFixAgent');
+  await waitFor(async () => (await text('#apiFixMsg')).includes('No agent found'), 'agent detection reports absence');
+  assert((await text('#apiTransportPill')).includes('Local agent'), 'fix bar switches transport to the agent');
+  await page.selectOption('#apiTransportMode', 'direct'); await page.dispatchEvent('#apiTransportMode', 'change');
+
+  await page.evaluate(() => { window.__mockApi.mode = 'html'; });
+  await page.click('#apiSend');
+  await waitFor(async () => (await text('#apiStatusMeta')).includes('200'), 'html response');
+  await page.click('[data-res-tab="preview"]');
+  assert(await page.evaluate(() => { const f = document.querySelector('#apiResPreview iframe'); return !!f && f.getAttribute('sandbox') === '' && f.srcdoc.includes('<h1>Hi</h1>'); }), 'html preview uses a sandboxed iframe');
+  await page.click('[data-res-tab="body"]');
+
+  await page.evaluate(() => { window.__mockApi.mode = 'ok'; });
+  await page.click('[data-side-tab="history"]');
+  await page.fill('#apiHistSearch', 'guard');
+  assert((await page.locator('#apiHistoryList .side-item').count()) >= 1, 'history search matches');
+  await page.fill('#apiHistSearch', 'zzzz-no-match');
+  assert((await text('#apiHistoryList')).includes('No matching history'), 'history search empty state');
+  await page.fill('#apiHistSearch', '');
+
+  await page.focus('#apiUrl');
+  await page.fill('#apiUrl', 'https://api.example.test/shortcut');
+  await page.keyboard.press('Control+Enter');
+  await waitFor(async () => (await page.evaluate(() => window.__mockApi.lastRequest?.url)) === 'https://api.example.test/shortcut', 'Ctrl+Enter sends');
 
   // ---------- responsive: workbench collapses to a single column on small screens ----------
   await page.setViewportSize({ width: 700, height: 900 });

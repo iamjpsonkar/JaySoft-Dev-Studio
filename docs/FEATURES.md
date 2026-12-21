@@ -63,3 +63,5 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Transports** to work around CORS: Direct, Local agent (`agent/`), Browser extension (`extension/`), custom proxy (`agent/cors-worker.js`)
 - [x] Cookie jar (agent transport), response Cookies / Test results / Console tabs
 
+- [x] Safety/UX: requests carrying a `[REDACTED]` storage placeholder are blocked with an explanation; unresolved `{{vars}}` hint under the URL bar; opaque network errors offer a one-click switch to the local agent (with agent detection)
+- [x] Response **Preview** tab (HTML in a script-less, network-less sandboxed iframe; common images), history search, `Ctrl/Cmd+Enter` send and `Ctrl/Cmd+S` save

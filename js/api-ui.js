@@ -368,7 +368,7 @@ export function initApiUi(h) {
       <div id="rnSummary" class="meta"></div>
       <div style="overflow:auto"><table class="run-table"><thead><tr><th>#</th><th>Request</th><th>Status</th><th>Time</th><th>Tests</th><th>Notes</th></tr></thead><tbody id="rnRows"></tbody></table></div>`;
     let controller = null; let lastRun = null;
-    const m = openModal({ title: 'Collection Runner', wide: true, body: wrap, onClose: () => controller?.abort(), actions: [
+    openModal({ title: 'Collection Runner', wide: true, body: wrap, onClose: () => controller?.abort(), actions: [
       { label: 'Export results', id: 'rnExport', onClick: () => lastRun && download('run-results.json', JSON.stringify(lastRun, null, 2)) },
       { label: 'Close', onClick: () => closeModal(null) }, { label: 'Run', id: 'rnRun', primary: true, onClick: start }] });
     $('rnTarget').value = `${colId || cols[0].id}|${folderId || ''}`;
@@ -423,6 +423,13 @@ export function initApiUi(h) {
   });
   applyTransportUi();
 
+  // ---------------------------------------------------------------- keyboard shortcuts (API tool only)
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || $('tool-api').hidden || current) return;
+    if (e.key === 'Enter') { const b = $('apiSend'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
+    else if (e.key.toLowerCase() === 's') { e.preventDefault(); $('apiSaveReq').click(); }
+  });
+
   // ---------------------------------------------------------------- cookies
   function renderCookies() {
     const root = $('apiCookiesList'); if (!root) return;
@@ -461,5 +468,5 @@ export function initApiUi(h) {
   menu?.addEventListener('click', (e) => { if (e.target.closest('.menu-item')) menu.open = false; });
   document.addEventListener('click', (e) => { if (menu?.open && !menu.contains(e.target)) menu.open = false; });
 
-  return { renderTree, renderCookies, askText, askConfirm, openImport, openRunner };
+  return { renderTree, renderCookies, askText, askConfirm, openImport, openRunner, refreshTransport: applyTransportUi };
 }

@@ -132,10 +132,25 @@ export function getTransport(settings) {
   return { id: t.id, send: (r, opts) => t.send(r, opts, settings) };
 }
 
+/** True when the failure is the opaque browser network error (CORS block and connection refused look identical). */
+export const isOpaqueNetworkError = (err) => /failed to fetch|networkerror|load failed/i.test(err?.message || String(err));
+
+/**
+ * Probe a local agent without a token: 401 means "an agent is there, it needs the token" (the agent answers CORS headers
+ * before checking the token); a network error means nothing is listening. Returns 'needs-token' | 'ready' | 'absent'.
+ */
+export async function detectAgent(url, timeoutMs = 1500) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${String(url).replace(/\/$/, '')}/ping`, { signal: ctl.signal });
+    return res.status === 401 ? 'needs-token' : res.ok ? 'ready' : 'absent';
+  } catch { return 'absent'; } finally { clearTimeout(t); }
+}
+
 /** Human hint for a failed Direct request (a CORS block and a network error look identical to JS). */
 export function failureHint(err, mode) {
   const msg = err?.message || String(err);
-  if (mode === 'direct' && /failed to fetch|networkerror|load failed/i.test(msg)) return 'The browser blocked or could not complete the request. This is usually CORS. Switch the transport to the Local agent (Settings) to send it without CORS.';
+  if (mode === 'direct' && /failed to fetch|networkerror|load failed/i.test(msg)) return 'The browser could not complete the request. Either the server is unreachable (is it running on that host and port?) or the browser blocked it with CORS; the browser does not say which. If the server is up, switch Send via to Local agent in Settings.';
   if (mode === 'extension') return msg;
   if (mode === 'agent' && /failed to fetch|networkerror|load failed/i.test(msg)) return 'Cannot reach the local agent. Is `node agent/dev-studio-agent.mjs` running, and does the URL/token match?';
   return msg;

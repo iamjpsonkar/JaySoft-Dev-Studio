@@ -600,6 +600,7 @@
               </div>
               <div id="apiSide-history" class="api-side-panel" hidden>
                 <div class="side-actions"><span class="muted small">Recent requests</span><button class="link-btn" id="apiHistoryClear">Clear</button></div>
+                <input id="apiHistSearch" class="field" type="search" placeholder="Search history..." aria-label="Search history" style="margin-top:8px;width:100%">
                 <div id="apiHistoryList" class="side-list"></div>
               </div>
               <div id="apiSide-collections" class="api-side-panel">
@@ -674,6 +675,7 @@
                 <button class="btn primary" id="apiSend">Send</button>
                 <button class="btn ghost-btn danger-hover" id="apiCancel" disabled>Cancel</button>
               </div>
+              <div class="var-hint" id="apiVarHint" hidden></div>
 
               <div class="wb-split" id="wbSplit">
                 <div class="wb-req" id="wbReq">
@@ -791,9 +793,11 @@
                     <button class="btn ghost-btn" id="apiDownloadRes">Download</button>
                   </div>
                   <div class="api-response-meta" id="apiResMeta"></div>
+                  <div class="note warn fixbar" id="apiFixBar" hidden><span id="apiFixMsg"></span><button class="btn" id="apiFixAgent" type="button">Use local agent</button></div>
                   <div class="api-tabs res-tabs">
                     <button class="api-tab active" data-res-tab="body">Body</button>
                     <button class="api-tab" data-res-tab="headers">Headers</button>
+                    <button class="api-tab" data-res-tab="preview">Preview</button>
                     <button class="api-tab" data-res-tab="cookies">Cookies</button>
                     <button class="api-tab" data-res-tab="tests">Test results <span class="tab-count" id="count-restests"></span></button>
                     <button class="api-tab" data-res-tab="console">Console <span class="tab-count" id="count-console"></span></button>
@@ -806,6 +810,9 @@
                   </div>
                   <div id="apiResHeadersWrap" hidden>
                     <pre id="apiResHeaders" class="editor out-pre" aria-live="polite"></pre>
+                  </div>
+                  <div id="apiResPreviewWrap" hidden>
+                    <div id="apiResPreview" class="res-preview"><span class="muted small">Send a request to preview HTML or images.</span></div>
                   </div>
                   <div id="apiResCookiesWrap" hidden>
                     <pre id="apiResCookies" class="editor out-pre">No cookies in this response.</pre>

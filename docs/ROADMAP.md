@@ -35,8 +35,9 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [ ] API auth: Digest, AWS SigV4, OAuth2 authorization-code + PKCE
 - [ ] OpenAPI YAML import (needs a small YAML parser), Postman v1 / Insomnia / HAR import
 - [ ] Verify local-agent behaviour on https pages in Chrome/Firefox/Safari (local network access prompts); publish the extension
-- [ ] Response Preview tab (sandboxed HTML/image), timing breakdown, save response as example
-- [ ] Add `LICENSE` file (MIT stated in README)
+- [ ] Response timing breakdown, save response as example, syntax highlighting, search-in-response
+- [x] LICENSE (MIT), CI workflow (`.github/workflows/ci.yml`: lint + unit + Chromium smoke), ESLint config (`npm run lint` needs eslint 8.57+/9; locally `ESLINT_USE_FLAT_CONFIG=true eslint .` works on 8.48)
+- [ ] Run CI smoke tests in Firefox and WebKit too (the suite is Chromium-only today)
 - [ ] PWA/offline manifest (optional)
 - [ ] Accessibility pass (focus order, ARIA labels review, contrast)
 - [ ] Split `app.js` into per-tool modules when it grows

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getTransport, failureHint, serializeBody } from '../../js/transport.js';
+import { getTransport, failureHint, serializeBody, detectAgent, isOpaqueNetworkError } from '../../js/transport.js';
 
 const settings = { mode: 'agent', agentUrl: 'http://127.0.0.1:7878/', agentToken: 'tok', proxyUrl: 'https://proxy.test/send', insecure: true };
 const resolved = (over = {}) => ({ method: 'POST', url: 'https://x.test/a', headers: { 'X-A': '1', 'Content-Type': 'application/json' }, body: '{"a":1}', bodyKind: 'text', formParts: null, timeoutMs: 5000, followRedirects: true, ...over });
@@ -54,7 +54,18 @@ test('multipart bodies are serialized with a boundary content-type for agent/pro
 });
 
 test('failureHint explains CORS-like failures per transport', () => {
+  assert.match(failureHint(new TypeError('Failed to fetch'), 'direct'), /unreachable.*CORS/s);
   assert.match(failureHint(new TypeError('Failed to fetch'), 'direct'), /Local agent/);
+  assert.ok(isOpaqueNetworkError(new TypeError('Failed to fetch')) && !isOpaqueNetworkError(new Error('boom')));
   assert.match(failureHint(new TypeError('Failed to fetch'), 'agent'), /dev-studio-agent/);
   assert.equal(failureHint(new Error('boom'), 'direct'), 'boom');
+});
+
+test('detectAgent distinguishes an agent that needs a token from nothing listening', async () => {
+  stubFetch(() => new Response('{}', { status: 401 }));
+  assert.equal(await detectAgent('http://127.0.0.1:7878/'), 'needs-token');
+  stubFetch(() => new Response('{}', { status: 200 }));
+  assert.equal(await detectAgent('http://127.0.0.1:7878'), 'ready');
+  stubFetch(() => { throw new TypeError('Failed to fetch'); });
+  assert.equal(await detectAgent('http://127.0.0.1:7878'), 'absent');
 });
