@@ -1,12 +1,23 @@
 // Optional self-hosted CORS proxy for Dev Studio (Cloudflare Worker, module syntax). Speaks the same /send envelope as the local agent.
 // DEPLOY YOUR OWN. Request data passes through this worker, so do not point Dev Studio at a proxy you do not control.
 //
-// Env (Worker settings): ALLOWED_ORIGIN = "https://iamjpsonkar.github.io"   (exact origin, required)
-//                        PROXY_TOKEN    = optional shared secret; if set clients must send it in header x-dsa-token
+// Env (Worker settings): ALLOWED_ORIGIN   = "https://iamjpsonkar.github.io"   (exact origin, or a comma-separated list; required)
+//                        ALLOW_LOCALHOST  = "true" to also accept http://localhost[:port] and http://127.0.0.1[:port] (optional)
+//                        PROXY_TOKEN      = optional shared secret; if set clients must send it in header x-dsa-token
+const LOCAL_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+function originAllowed(origin, env) {
+  if (!origin) return false;
+  const allowed = String(env.ALLOWED_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean);
+  if (allowed.includes(origin)) return true;
+  return String(env.ALLOW_LOCALHOST) === 'true' && LOCAL_ORIGIN_RE.test(origin);
+}
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('origin') || '';
-    if (!env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN) return new Response('Origin not allowed', { status: 403 });
+    if (!originAllowed(origin, env)) {
+      console.warn(JSON.stringify({ event: 'origin_rejected', origin: origin.slice(0, 200), method: request.method }));
+      return new Response('Origin not allowed', { status: 403 });
+    }
     const cors = { 'access-control-allow-origin': origin, 'vary': 'Origin', 'access-control-allow-headers': 'content-type, x-dsa-token', 'access-control-allow-methods': 'POST, OPTIONS' };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (env.PROXY_TOKEN && request.headers.get('x-dsa-token') !== env.PROXY_TOKEN) return json({ error: 'Invalid token' }, 401, cors);

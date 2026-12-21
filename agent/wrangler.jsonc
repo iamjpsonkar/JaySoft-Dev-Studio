@@ -6,6 +6,7 @@
   "main": "cors-worker.js",
   "compatibility_date": "2025-01-01",
   "vars": {
-    "ALLOWED_ORIGIN": "https://iamjpsonkar.github.io"
+    "ALLOWED_ORIGIN": "https://iamjpsonkar.github.io",
+    "ALLOW_LOCALHOST": "true"
   }
 }
