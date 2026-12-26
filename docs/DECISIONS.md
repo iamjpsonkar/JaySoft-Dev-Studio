@@ -8,6 +8,12 @@ Record meaningful decisions so future changes stay consistent. Newest first.
 - **Decision:** Compute character, word, line, UTF-8 byte (`TextEncoder`), and line-ending/whitespace stats live on input in a single editable pane with in-place transform buttons.
 - **Why:** Keeps quick text cleanup zero-friction and completely local with no storage or network calls.
 - **Consequence:** Transforms update the editor directly and immediately refresh stats; users can copy or clear in one click.
+## 2026-12-26 — Password generator (DST-35)
+
+### D20: CSPRNG rejection sampling + zero storage/logging/network
+- **Decision:** Generate passwords using `crypto.getRandomValues` with rejection sampling (`Uint32Array`) and Fisher-Yates shuffling; never persist password outputs or generator settings in `localStorage`, never log values, and make no network calls.
+- **Why:** Eliminates modulo bias and honors strict privacy expectations for sensitive generated credentials.
+- **Consequence:** Options reset on full reload by design; copy action uses the existing `copyText` helper only.
 
 ## 2026-12-21 — Postman-style API client
 
