@@ -761,6 +761,38 @@ import { initClipUi } from './js/clip-ui.js';
   on('loremCopy', () => copyText(get('loremOut')));
   on('loremClear', () => set('loremOut', ''));
 
+  // ---------- Text stats & whitespace ----------
+  function updateTextStats() {
+    const text = get('tsIn');
+    const chars = text.length;
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const lines = text ? text.split(/\r\n|\r|\n/).length : 0;
+    const bytes = new TextEncoder().encode(text).length;
+    const crlf = (text.match(/\r\n/g) || []).length;
+    const lf = (text.replace(/\r\n/g, '').match(/\n/g) || []).length;
+    const eol = crlf && lf ? `Mixed (${crlf} CRLF, ${lf} LF)` : crlf ? `CRLF (${crlf})` : lf ? `LF (${lf})` : 'None';
+    const tabs = (text.match(/\t/g) || []).length;
+    const blankLines = text ? text.split(/\r\n|\r|\n/).filter(l => !l.trim()).length : 0;
+    const edgeSpaces = text ? text.split(/\r\n|\r|\n/).filter(l => /^\s|\s$/.test(l)).length : 0;
+    if ($('tsSummary')) $('tsSummary').textContent = `${chars} chars · ${words} words · ${lines} lines · ${bytes} bytes`;
+    if ($('tsDetail')) $('tsDetail').textContent = `Line endings: ${eol} · Tabs: ${tabs} · Blank lines: ${blankLines} · Lines w/ edge spaces: ${edgeSpaces}`;
+  }
+  function applyTextTransform(fn, label) {
+    const out = fn(get('tsIn'));
+    set('tsIn', out);
+    updateTextStats();
+    setStatus(label, 'ok');
+  }
+  if ($('tsIn')) $('tsIn').addEventListener('input', updateTextStats);
+  on('tsTrim', () => applyTextTransform(t => t.split(/\r\n|\r|\n/).map(l => l.trim()).join('\n'), 'Trimmed lines'));
+  on('tsCollapse', () => applyTextTransform(t => t.replace(/[ \t]{2,}/g, ' '), 'Collapsed extra spaces'));
+  on('tsNoBlank', () => applyTextTransform(t => t.split(/\r\n|\r|\n/).filter(l => l.trim().length > 0).join('\n'), 'Removed blank lines'));
+  on('tsLf', () => applyTextTransform(t => t.replace(/\r\n|\r/g, '\n'), 'Normalized to LF'));
+  on('tsCrlf', () => applyTextTransform(t => t.replace(/\r\n|\r|\n/g, '\r\n'), 'Normalized to CRLF'));
+  on('tsTab2Sp', () => applyTextTransform(t => t.replace(/\t/g, '  '), 'Converted tabs to 2 spaces'));
+  on('tsSp2Tab', () => applyTextTransform(t => t.replace(/  /g, '\t'), 'Converted 2 spaces to tabs'));
+  on('tsCopy', () => copyText(get('tsIn')));
+  on('tsClear', () => { set('tsIn', ''); updateTextStats(); setStatus('Cleared', 'ok'); });
 
 
   // ---------- pane splitters (drag to resize input/output) ----------
