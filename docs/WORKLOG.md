@@ -2,6 +2,12 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-26 — Issue #35: Password/random string generator (D20)
+- Added **Password Generator** under `Generate / Crypto` (`index.html`, `app.js`) using `crypto.getRandomValues` with rejection sampling and Fisher-Yates shuffle guaranteeing at least one character from each enabled set when `length >= sets.length`.
+- Added length controls (4–128 synced slider/input), uppercase/lowercase/digits/symbols toggles, exclude ambiguous (`O, 0, I, l, 1, |`), regenerate/copy/clear, and in-memory entropy readout with zero storage, logging, or network calls.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D20), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit`.
+
 ## 2026-12-21 — Global Clipboard tool (D19)
 - New tool (nav: Network → Global Clipboard): `js/clip.js` (crypto + client), `js/clip-ui.js` (UI), `/clip` routes in `agent/cors-worker.js`. Unit tests 52 (Node 18 and 22) cover crypto, validation, TTL, token gating, encrypted-at-rest and the client+Worker flow with a fake KV; smoke test covers the UI with an in-page fake backend.
 - **Not verified:** the real Cloudflare KV binding and deploy (needs the namespace created and bound; see README).
