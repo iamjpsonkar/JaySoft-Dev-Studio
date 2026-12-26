@@ -61,6 +61,7 @@
           <button class="nav-item" data-tool="epoch"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Epoch / Time</span></button>
           <button class="nav-item" data-tool="case"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 18 8 6l4 12M5.5 14h5M14 10v8M14 12.5a2.5 2.5 0 1 1 5 0V18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Case / Slug</span></button>
           <button class="nav-item" data-tool="lorem"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M7 7h10M7 12h10M7 17h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Lorem Ipsum</span></button>
+         <button class="nav-item" data-tool="textstats"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Text Stats</span></button>
         </div>
       </div>
 
@@ -572,7 +573,37 @@
             </div>
           </div>
         </section>
-
+        <section class="tool" id="tool-textstats" hidden>
+          <div class="tool-head">
+            <div class="tool-title-wrap">
+              <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+              <div>
+                <p class="eyebrow">Text / Time</p>
+                <h1>Text Stats &amp; Whitespace</h1>
+                <p class="muted">Inspect characters, words, lines, UTF-8 bytes, and line endings, or clean up whitespace locally.</p>
+              </div>
+            </div>
+          </div>
+          <div class="tool-card">
+            <div class="tool-actions">
+              <button class="btn primary" id="tsTrim">Trim lines</button>
+              <button class="btn ghost-btn" id="tsCollapse">Collapse spaces</button>
+              <button class="btn ghost-btn" id="tsNoBlank">Remove blank lines</button>
+              <button class="btn ghost-btn" id="tsLf">Normalize LF</button>
+              <button class="btn ghost-btn" id="tsCrlf">Normalize CRLF</button>
+              <button class="btn ghost-btn" id="tsTab2Sp">Tabs → Spaces</button>
+              <button class="btn ghost-btn" id="tsSp2Tab">Spaces → Tabs</button>
+              <div class="actions-spacer"></div>
+              <button class="btn ghost-btn" id="tsCopy">Copy</button>
+              <button class="btn ghost-btn danger-hover" id="tsClear">Clear</button>
+            </div>
+            <div class="pane">
+              <div class="pane-label"><span id="tsSummary">0 chars · 0 words · 0 lines · 0 bytes</span><span class="pane-hint" id="tsDetail">Line endings: None · Tabs: 0 · Blank lines: 0 · Lines w/ edge spaces: 0</span></div>
+              <textarea id="tsIn" class="editor" spellcheck="false" placeholder="Paste or type text to inspect and clean up…"></textarea>
+            </div>
+          </div>
+        </section>
+        
         <section class="tool tool-wb" id="tool-api" hidden>
           <div class="tool-head">
             <div class="tool-title-wrap">
