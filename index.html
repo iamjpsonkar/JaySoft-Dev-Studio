@@ -49,6 +49,7 @@
           <div class="nav-group-title">Generate / Crypto</div>
           <button class="nav-item" data-tool="uuid"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v3M12 18v3M4.2 7.2l2.6 1.5M17.2 15.3l2.6 1.5M3 12h3M18 12h3M4.2 16.8l2.6-1.5M17.2 8.7l2.6-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">UUID / ULID</span></button>
           <button class="nav-item" data-tool="hash"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M9 4 7 20M17 4l-2 16M5 9h15M4 15h15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Hash (SHA)</span></button>
+                <button class="nav-item" data-tool="password"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="11" width="16" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Password</span></button>  
         </div>
         <div class="nav-group">
           <div class="nav-group-title">Network</div>
@@ -444,6 +445,40 @@
               <label class="hash-row"><span>SHA-256</span><input id="hashSha256" class="field mono" readonly placeholder="—"><button class="btn ghost-btn" data-copy="hashSha256">Copy</button></label>
               <label class="hash-row"><span>SHA-384</span><input id="hashSha384" class="field mono" readonly placeholder="—"><button class="btn ghost-btn" data-copy="hashSha384">Copy</button></label>
               <label class="hash-row"><span>SHA-512</span><input id="hashSha512" class="field mono" readonly placeholder="—"><button class="btn ghost-btn" data-copy="hashSha512">Copy</button></label>
+            </div>
+          </div>
+        </section>
+        <section class="tool" id="tool-password" hidden>
+          <div class="tool-head">
+            <div class="tool-title-wrap">
+              <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="11" width="16" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+              <div>
+                <p class="eyebrow">Generate / Crypto</p>
+                <h1>Password Generator</h1>
+                <p class="muted">Generate cryptographically random strings locally using <code>crypto.getRandomValues</code>. Nothing is stored, logged, or sent over the network.</p>
+              </div>
+            </div>
+          </div>
+          <div class="tool-card">
+            <div class="tool-actions">
+              <button class="btn primary" id="pwGen">Regenerate</button>
+              <button class="btn ghost-btn" id="pwCopy">Copy</button>
+              <button class="btn ghost-btn danger-hover" id="pwClear">Clear</button>
+              <label class="inline-label">Length
+                <input id="pwLen" class="field tiny" type="number" min="4" max="128" value="16">
+              </label>
+              <input id="pwLenRange" type="range" min="4" max="128" value="16" aria-label="Password length slider">
+            </div>
+            <div class="tool-actions">
+              <label class="check"><input id="pwUpper" type="checkbox" checked> Uppercase (A–Z)</label>
+              <label class="check"><input id="pwLower" type="checkbox" checked> Lowercase (a–z)</label>
+              <label class="check"><input id="pwDigits" type="checkbox" checked> Digits (0–9)</label>
+              <label class="check"><input id="pwSymbols" type="checkbox" checked> Symbols (!@#$…)</label>
+              <label class="check"><input id="pwNoAmbig" type="checkbox"> Exclude ambiguous (O, 0, I, l, 1, |)</label>
+            </div>
+            <div class="pane">
+              <div class="pane-label"><span>Generated password</span><span class="pane-hint" id="pwMeta">—</span></div>
+              <input id="pwOut" class="field mono" type="text" readonly spellcheck="false" autocomplete="off" placeholder="Click Regenerate…">
             </div>
           </div>
         </section>
