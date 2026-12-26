@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-26 — Password generator (DST-35)
+
+### D20: CSPRNG rejection sampling + zero storage/logging/network
+- **Decision:** Generate passwords using `crypto.getRandomValues` with rejection sampling (`Uint32Array`) and Fisher-Yates shuffling; never persist password outputs or generator settings in `localStorage`, never log values, and make no network calls.
+- **Why:** Eliminates modulo bias and honors strict privacy expectations for sensitive generated credentials.
+- **Consequence:** Options reset on full reload by design; copy action uses the existing `copyText` helper only.
+
 ## 2026-12-21 — Postman-style API client
 
 ### D12: CORS is handled by pluggable transports, not by the page

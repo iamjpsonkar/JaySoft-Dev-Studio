@@ -612,6 +612,85 @@ import { initClipUi } from './js/clip-ui.js';
   });
   on('hashClear', () => { set('hashIn', ''); ['hashSha1','hashSha256','hashSha384','hashSha512'].forEach(id => set(id, '')); });
   $$('[data-copy]').forEach(btn => btn.addEventListener('click', () => copyText(get(btn.dataset.copy))));
+    // ---------- Password / random string ----------
+  const PW_SETS = {
+    upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    lower: 'abcdefghijklmnopqrstuvwxyz',
+    digits: '0123456789',
+    symbols: '!@#$%^&*()-_=+[]{}|;:,.<>?'
+  };
+  const PW_AMBIGUOUS = new Set(['O', '0', 'I', 'l', '1', '|']);
+  function secureRandomInt(max) {
+    if (max <= 0) throw new Error('Random range must be positive');
+    const range = 0x100000000;
+    const limit = range - (range % max);
+    const buf = new Uint32Array(1);
+    let val;
+    do {
+      crypto.getRandomValues(buf);
+      val = buf[0];
+    } while (val >= limit);
+    return val % max;
+  }
+  function buildPasswordSets() {
+    const excludeAmbig = Boolean($('pwNoAmbig') && $('pwNoAmbig').checked);
+    const filter = (str) => excludeAmbig ? [...str].filter(ch => !PW_AMBIGUOUS.has(ch)).join('') : str;
+    const sets = [];
+    if ($('pwUpper') && $('pwUpper').checked) sets.push(filter(PW_SETS.upper));
+    if ($('pwLower') && $('pwLower').checked) sets.push(filter(PW_SETS.lower));
+    if ($('pwDigits') && $('pwDigits').checked) sets.push(filter(PW_SETS.digits));
+    if ($('pwSymbols') && $('pwSymbols').checked) sets.push(filter(PW_SETS.symbols));
+    return sets.filter(Boolean);
+  }
+  function generatePassword() {
+    safe(() => {
+      const sets = buildPasswordSets();
+      if (!sets.length) throw new Error('Enable at least one character set');
+      const pool = [...new Set(sets.join(''))].join('');
+      const rawLen = parseInt(get('pwLen'), 10);
+      const len = Math.max(4, Math.min(128, Number.isFinite(rawLen) ? rawLen : 16));
+      set('pwLen', String(len));
+      if ($('pwLenRange')) $('pwLenRange').value = String(len);
+      const chars = [];
+      if (len >= sets.length) {
+        sets.forEach(s => chars.push(s[secureRandomInt(s.length)]));
+      }
+      while (chars.length < len) {
+        chars.push(pool[secureRandomInt(pool.length)]);
+      }
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = secureRandomInt(i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+      }
+      set('pwOut', chars.join(''));
+      const entropy = Math.round(len * Math.log2(pool.length));
+      if ($('pwMeta')) $('pwMeta').textContent = `${len} chars · pool ${pool.length} · ~${entropy} bits`;
+      setStatus(`Generated ${len}-char password (~${entropy} bits)`, 'ok');
+    });
+  }
+  on('pwGen', generatePassword);
+  on('pwCopy', () => copyText(get('pwOut')));
+  on('pwClear', () => {
+    set('pwOut', '');
+    if ($('pwMeta')) $('pwMeta').textContent = '—';
+    setStatus('Cleared', 'ok');
+  });
+  if ($('pwLen') && $('pwLenRange')) {
+    $('pwLenRange').addEventListener('input', () => {
+      set('pwLen', $('pwLenRange').value);
+      generatePassword();
+    });
+    $('pwLen').addEventListener('change', () => {
+      const v = Math.max(4, Math.min(128, parseInt(get('pwLen'), 10) || 16));
+      set('pwLen', String(v));
+      $('pwLenRange').value = String(v);
+      generatePassword();
+    });
+  }
+  ['pwUpper', 'pwLower', 'pwDigits', 'pwSymbols', 'pwNoAmbig'].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener('change', generatePassword);
+  });
   // ---------- Regex ----------
   function getFlags() { return ( $('reG').checked ? 'g' : '') + ($('reI').checked ? 'i' : '') + ($('reM').checked ? 'm' : ''); }
   on('reRun', () => safe(() => {
