@@ -2,6 +2,12 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
+- Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
+- Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D20), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-21 — Global Clipboard tool (D19)
 - New tool (nav: Network → Global Clipboard): `js/clip.js` (crypto + client), `js/clip-ui.js` (UI), `/clip` routes in `agent/cors-worker.js`. Unit tests 52 (Node 18 and 22) cover crypto, validation, TTL, token gating, encrypted-at-rest and the client+Worker flow with a fake KV; smoke test covers the UI with an in-page fake backend.
 - **Not verified:** the real Cloudflare KV binding and deploy (needs the namespace created and bound; see README).
