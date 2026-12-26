@@ -2,6 +2,11 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
+- Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
+- Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D20), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit` (52/52 pass).
 ## 2026-12-26 — Issue #35: Password/random string generator (D20)
 - Added **Password Generator** under `Generate / Crypto` (`index.html`, `app.js`) using `crypto.getRandomValues` with rejection sampling and Fisher-Yates shuffle guaranteeing at least one character from each enabled set when `length >= sets.length`.
 - Added length controls (4–128 synced slider/input), uppercase/lowercase/digits/symbols toggles, exclude ambiguous (`O, 0, I, l, 1, |`), regenerate/copy/clear, and in-memory entropy readout with zero storage, logging, or network calls.

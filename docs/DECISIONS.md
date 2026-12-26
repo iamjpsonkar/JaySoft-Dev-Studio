@@ -2,6 +2,12 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-26 — Text stats and whitespace tools (DST-44)
+
+### D20: Local single-pane text inspection & transforms
+- **Decision:** Compute character, word, line, UTF-8 byte (`TextEncoder`), and line-ending/whitespace stats live on input in a single editable pane with in-place transform buttons.
+- **Why:** Keeps quick text cleanup zero-friction and completely local with no storage or network calls.
+- **Consequence:** Transforms update the editor directly and immediately refresh stats; users can copy or clear in one click.
 ## 2026-12-26 — Password generator (DST-35)
 
 ### D20: CSPRNG rejection sampling + zero storage/logging/network
