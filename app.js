@@ -691,6 +691,49 @@ import { initClipUi } from './js/clip-ui.js';
     const el = $(id);
     if (el) el.addEventListener('change', generatePassword);
   });
+  // ---------- HMAC generator ----------
+  async function computeHmac(algo, keyStr, msgStr, fmt) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(keyStr),
+      { name: 'HMAC', hash: { name: algo } },
+      false,
+      ['sign']
+    );
+    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(msgStr)));
+    if (fmt === 'base64') {
+      let bin = '';
+      for (const b of sig) bin += String.fromCharCode(b);
+      return btoa(bin);
+    }
+    return [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function runHmac() {
+    try {
+      const key = get('hmacKey');
+      if (!key) throw new Error('Enter a secret key');
+      const msg = get('hmacMsg');
+      const fmt = ($('hmacFmt') && $('hmacFmt').value) || 'hex';
+      const [h256, h384, h512] = await Promise.all([
+        computeHmac('SHA-256', key, msg, fmt),
+        computeHmac('SHA-384', key, msg, fmt),
+        computeHmac('SHA-512', key, msg, fmt),
+      ]);
+      set('hmacSha256', h256);
+      set('hmacSha384', h384);
+      set('hmacSha512', h512);
+      setStatus(`HMAC (${fmt}) generated`, 'ok');
+    } catch (e) { setStatus(errMsg(e), 'error'); toast(errMsg(e), 'error'); }
+  }
+  on('hmacGen', runHmac);
+  if ($('hmacFmt')) $('hmacFmt').addEventListener('change', () => { if (get('hmacKey')) runHmac(); });
+  on('hmacClear', () => {
+    set('hmacKey', ''); set('hmacMsg', '');
+    ['hmacSha256', 'hmacSha384', 'hmacSha512'].forEach(id => set(id, ''));
+    setStatus('Cleared', 'ok');
+  });
+
   // ---------- Regex ----------
   function getFlags() { return ( $('reG').checked ? 'g' : '') + ($('reI').checked ? 'i' : '') + ($('reM').checked ? 'm' : ''); }
   on('reRun', () => safe(() => {
