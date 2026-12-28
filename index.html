@@ -259,13 +259,14 @@
               <div>
                 <p class="eyebrow">Encode / Decode</p>
                 <h1>JWT Decoder</h1>
-                <p class="muted">Decode a JSON Web Token header and payload locally. Signature is not verified.</p>
+                <p class="muted">Decode a JSON Web Token header and payload, and optionally verify HMAC or RSA PEM signatures locally in your browser (keys never leave your device).</p>
               </div>
             </div>
           </div>
           <div class="tool-card">
             <div class="tool-actions">
               <button class="btn primary" id="jwtDec">Decode token</button>
+              <button class="btn ghost-btn" id="jwtVerify">Verify signature</button>
               <button class="btn ghost-btn danger-hover" id="jwtClear">Clear</button>
               <div class="actions-spacer"></div>
               <span class="meta" id="jwtMeta"></span>
@@ -286,6 +287,13 @@
                 <textarea id="jwtPayload" class="editor small" spellcheck="false" readonly placeholder="Decoded payload…"></textarea>
               </label>
             </div>
+          <div class="panes2 panes2-1" style="margin-top:14px;">
+            <label class="pane">
+              <div class="pane-label"><span>Verify signature</span><span class="pane-hint">Local only — secrets and public keys never leave your browser</span></div>
+              <textarea id="jwtVerifyKey" class="editor small" spellcheck="false" placeholder="HMAC secret (for HS256/384/512) or SPKI PEM public key (-----BEGIN PUBLIC KEY----- for RS256/384/512)…"></textarea>
+            </label>
+            <div class="meta" id="jwtVerifyStatus"></div>
+          </div>
           </div>
         </section>
 
