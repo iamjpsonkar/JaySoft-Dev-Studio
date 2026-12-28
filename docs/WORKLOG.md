@@ -2,6 +2,11 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — DST-39: Secrets & Token Redaction (D21)
+- Implemented **Secrets & Token Redaction** (`index.html`, `app.js`) for local client-side regex detection and redaction of PEM private keys, AWS/GitHub/Stripe/Slack keys, JWTs, Authorization headers, and sensitive key-value pairs with full (`[REDACTED]`) or partial (last 4 chars) masking, redacted item count, and Sample/Copy/Clear controls.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
