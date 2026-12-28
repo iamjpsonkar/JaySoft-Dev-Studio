@@ -6,7 +6,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [ ] **YAML ↔ JSON** converter/formatter
 - [ ] **Unix/cron helper** — cron expression explainer + next runs
 - [ ] **Number/base converter** — dec/hex/bin/oct
-- [ ] **Color converter** — hex/rgb/hsl + contrast preview
+- [x] **Color converter** — hex/rgb/hsl + contrast preview (#34)
 - [ ] **Text diff** — plain text/line diff (like JSON diff but for text)
 - [ ] **JWT verify** (optional) — HMAC/PEM signature verification with clear "local only" warning
 - [ ] **HMAC generator** (SHA-256/512) + optional MD5 (via JS lib or WASM) if needed
