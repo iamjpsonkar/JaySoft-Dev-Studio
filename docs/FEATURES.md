@@ -16,7 +16,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Base64** — UTF-8 safe encode/decode, swap, copy, clear
 - [x] **URL Encode/Decode** — encode component, encode full URI, decode, parse query params to JSON, swap/copy/clear
 - [x] **HTML Entities** — encode/decode HTML special chars, swap/copy/clear
-- [x] **JWT Decode** — decode header & payload (base64url), show `exp/iat/nbf` timestamps and expiry status; signature NOT verified (by design)
+- [x] **JWT Decoder & Local Signature Verification** — decode JWT header/payload/timestamps and verify HS256/HS384/HS512 (HMAC secret) or RS256/RS384/RS512 (SPKI PEM public key) signatures locally via Web Crypto API (rejects alg: "none"; keys never leave browser)
 
 ### Format / Data
 - [x] **JSON Format/Validate** — pretty print, minify, validate (type/size summary), sort keys recursively, copy/clear
@@ -35,7 +35,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Lorem Ipsum** — generate N paragraphs, copy/clear
 - [x] **Text Stats & Whitespace** — live character/word/line/UTF-8 byte counts, line-ending & whitespace inspection, trim/collapse/remove-blank-lines/LF-CRLF/tabs-spaces transforms, copy/clear
 ## Known limitations / non-goals (current)
-- JWT signature verification not implemented (no secret/key input; decode-only).
+- JWT signature verification supports HS256/HS384/HS512 and RS256/RS384/RS512 locally (other algorithms such as ES256/PS256/EdDSA not implemented).
 - No YAML/XML/TOML formatting yet.
 - No file upload/download for the simple tools (paste/copy workflow only; the API client supports file bodies and response download).
 - No shareable-permalink state.
