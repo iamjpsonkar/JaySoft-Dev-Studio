@@ -2,6 +2,11 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — DST-34: Color Converter & WCAG Contrast Checker (D21)
+- Implemented **Color Converter & WCAG Contrast Checker** (`index.html`, `app.js`) with HEX, RGB, and HSL parsing/conversion, native color pickers, foreground/background swap, live preview, WCAG 2.1 AA/AAA contrast ratio checks, and CSS copy controls.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified locally with `node --check app.js` and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
