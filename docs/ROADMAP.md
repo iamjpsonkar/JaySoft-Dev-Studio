@@ -21,6 +21,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [x] Password/random string generator (#35)
 - [ ] Image-to-base64 / base64-to-image preview
 - [x] Line/word/char counter + whitespace tools (#44)
+- [x] Secrets/token redaction utility (#39)
 - [ ] Persistent per-tool input (opt-in) with clear privacy note
 
 ## Quality / platform
