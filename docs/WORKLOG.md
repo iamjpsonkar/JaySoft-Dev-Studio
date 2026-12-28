@@ -2,6 +2,12 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — Issue #42: SQL / XML / HTML Formatter (DST-42, D21)
+- Added **SQL / XML / HTML Formatter** under `Format / Data` (`index.html`, `app.js`) providing pure client-side beautification and minification for SQL queries, XML documents, and HTML snippets.
+- Added selectable indentation (2 spaces, 4 spaces, tab), sample loader, copy, and clear controls while preserving SQL quoted strings and HTML/XML void elements, self-closing tags, and comments.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
