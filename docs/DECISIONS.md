@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — Secrets & Token Redaction (DST-39)
+
+### D21: Regex-only client-side secret redaction with full or partial masking
+- **Decision:** Run secret and token detection/redaction purely with client-side regular expressions in the browser (covering PEM private keys, AWS/GitHub/Stripe/Slack keys, JWTs, Authorization headers, and sensitive key-value pairs) with zero network calls or storage, offering both full (`[REDACTED]`) and partial (last 4 chars) masking modes.
+- **Why:** Users paste sensitive logs, configs, and headers; keeping processing strictly local ensures secrets never leave the browser while letting users retain minimal traceability (last 4 characters) when needed.
+- **Consequence:** Detection is best-effort based on curated patterns rather than entropy or server-side scanning, and output is refreshed locally with Sample/Copy/Clear helpers and a redacted item count.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
