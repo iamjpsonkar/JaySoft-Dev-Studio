@@ -874,6 +874,80 @@ import { initClipUi } from './js/clip-ui.js';
   on('tsClear', () => { set('tsIn', ''); updateTextStats(); setStatus('Cleared', 'ok'); });
 
 
+  // ---------- Secrets & Token Redaction ----------
+  function maskSecretValue(val, mode) {
+    if (mode === 'partial' && val.length >= 8) {
+      return '[REDACTED:' + val.slice(-4) + ']';
+    }
+    return '[REDACTED]';
+  }
+  function redactSecrets(input, mode) {
+    let text = input || '';
+    let count = 0;
+    const replaceToken = (regex) => {
+      text = text.replace(regex, (match) => {
+        if (match.startsWith('[REDACTED')) return match;
+        count++;
+        return maskSecretValue(match, mode);
+      });
+    };
+    text = text.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, () => {
+      count++;
+      return '[REDACTED PRIVATE KEY]';
+    });
+    replaceToken(/\bAKIA[0-9A-Z]{16}\b/g);
+    replaceToken(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g);
+    replaceToken(/\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g);
+    replaceToken(/\b(?:sk_live_[A-Za-z0-9]{16,}|pk_live_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g);
+    text = text.replace(/\b(Authorization\s*:\s*(?:Bearer|Basic)\s+)([^\s,;]+)/gi, (match, prefix, secret) => {
+      if (secret.startsWith('[REDACTED')) return match;
+      count++;
+      return prefix + maskSecretValue(secret, mode);
+    });
+    text = text.replace(/\b(password|passwd|secret|api_key|apikey|access_token|token)(\s*[:=]\s*)(["']?)([^"'\s,;]+)\3/gi, (match, key, sep, quote, secret) => {
+      if (secret.startsWith('[REDACTED')) return match;
+      count++;
+      return key + sep + quote + maskSecretValue(secret, mode) + quote;
+    });
+    return { text, count };
+  }
+  function runRedact() {
+    const input = get('redactIn');
+    const mode = $('redactMode') ? $('redactMode').value : 'full';
+    const result = redactSecrets(input, mode);
+    set('redactOut', result.text);
+    if ($('redactStats')) {
+      $('redactStats').textContent = `${result.count} secret${result.count === 1 ? '' : 's'} redacted`;
+    }
+  }
+  if ($('redactIn')) $('redactIn').addEventListener('input', runRedact);
+  if ($('redactMode')) $('redactMode').addEventListener('change', runRedact);
+  on('redactRun', () => {
+    runRedact();
+    setStatus('Redacted locally', 'ok');
+  });
+  on('redactSample', () => {
+    const sample = [
+      'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U',
+      'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE',
+      'GITHUB_TOKEN=ghp_1234567890abcdefghij1234567890',
+      'STRIPE_KEY=sk_live_51ExampleKey0123456789',
+      'SLACK_TOKEN=xoxb-1234567890-1234567890-abcdef',
+      'password="SuperSecretPassword123!"',
+      'api_key: my_secret_api_key_987654'
+    ].join('\n');
+    set('redactIn', sample);
+    runRedact();
+    setStatus('Sample loaded', 'ok');
+  });
+  on('redactCopy', () => copyText(get('redactOut')));
+  on('redactClear', () => {
+    set('redactIn', '');
+    set('redactOut', '');
+    if ($('redactStats')) $('redactStats').textContent = '0 secrets redacted';
+    setStatus('Cleared', 'ok');
+  });
+
   // ---------- pane splitters (drag to resize input/output) ----------
   function initSplitters() {
     $$('.panes2').forEach((container, idx) => {
