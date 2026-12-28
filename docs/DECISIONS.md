@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — HTTP status and header reference (DST-33)
+
+### D21: Static local reference data + `textContent`-based DOM rendering
+- **Decision:** Store common HTTP status codes (1xx–5xx) and standard request/response/CORS/security headers locally as static data in `app.js`, with zero external network requests, and render filtered results safely using `textContent`.
+- **Why:** Keeps the tool completely offline, fast, and aligned with the app's privacy/no-build-step architecture while avoiding XSS risks from HTML string interpolation.
+- **Consequence:** Reference updates require editing the static dataset in `app.js`; search, category filtering, and one-click copy all run strictly client-side.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
