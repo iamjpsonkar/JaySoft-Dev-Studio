@@ -455,7 +455,7 @@ on('jwtVerify', async () => {
     setStatus(msg, 'error');
     toast(msg, 'error');
   }
-});)
+});
 on('jwtClear', () => { set('jwtVerifyKey', ''); $('jwtVerifyStatus').textContent = ''; set('jwtIn', ''); set('jwtHeader', ''); set('jwtPayload', ''); $('jwtMeta').textContent = ''; });
 
   // ---------- JSON format ----------
