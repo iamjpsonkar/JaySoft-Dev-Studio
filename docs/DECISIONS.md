@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — Image ↔ Base64 Preview (DST-43)
+
+### D21: Client-side FileReader & Base64 MIME detection
+- **Decision:** Use `FileReader.readAsDataURL` for local image-to-Base64 encoding and pure client-side MIME detection (PNG/JPEG/GIF/WebP/SVG) for raw/data-URI Base64 decoding with zero network uploads.
+- **Why:** Keeps user images completely local in the browser, avoids external dependencies or backend calls, and supports reliable live previews even when pasted Base64 strings omit a `data:` prefix.
+- **Consequence:** Encoding and decoding run strictly in-memory with metadata (MIME type, dimensions, decoded byte size), copy, and download controls; invalid or unsupported Base64 inputs show clear inline errors.
+  
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
