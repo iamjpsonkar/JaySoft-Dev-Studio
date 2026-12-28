@@ -2,6 +2,12 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — Issue #41 / DST-41: Local JWT signature verification (D21)
+- Implemented **local JWT signature verification** (`index.html`, `app.js`) using the Web Crypto API (`crypto.subtle.importKey` + `crypto.subtle.verify`) for `HS256`/`HS384`/`HS512` (HMAC secret) and `RS256`/`RS384`/`RS512` (SPKI PEM public key), rejecting `alg: "none"` with a clear "local only" warning that keys never leave the browser.
+- Fixed a stray closing parenthesis syntax error on line 458 in `app.js` at the end of the `on('jwtVerify', ...)` handler (`});)` -> `});`).
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified locally with `node --check app.js` (pass) and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
