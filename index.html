@@ -50,6 +50,7 @@
           <button class="nav-item" data-tool="uuid"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v3M12 18v3M4.2 7.2l2.6 1.5M17.2 15.3l2.6 1.5M3 12h3M18 12h3M4.2 16.8l2.6-1.5M17.2 8.7l2.6-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">UUID / ULID</span></button>
           <button class="nav-item" data-tool="hash"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M9 4 7 20M17 4l-2 16M5 9h15M4 15h15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Hash (SHA)</span></button>
                 <button class="nav-item" data-tool="password"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="11" width="16" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Password</span></button>  
+                 <button class="nav-item" data-tool="redact"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9.5 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="nav-label">Redact Secrets</span></button>
         </div>
         <div class="nav-group">
           <div class="nav-group-title">Network</div>
@@ -639,6 +640,45 @@
           </div>
         </section>
         
+        <section class="tool" id="tool-redact" hidden>
+          <div class="tool-head">
+            <div class="tool-title-wrap">
+              <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9.5 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+              <div>
+                <p class="eyebrow">Generate / Crypto</p>
+                <h1>Secrets &amp; Token Redaction</h1>
+                <p class="muted">Detect and redact API keys, tokens, private keys, JWTs, headers, and passwords from logs or configs locally in your browser.</p>
+              </div>
+            </div>
+          </div>
+          <div class="tool-card">
+            <div class="tool-actions">
+              <label class="inline-label">Mode
+                <select id="redactMode" class="field tiny">
+                  <option value="full">[REDACTED]</option>
+                  <option value="partial">Keep last 4 chars</option>
+                </select>
+              </label>
+              <button class="btn primary" id="redactRun">Redact</button>
+              <button class="btn ghost-btn" id="redactSample">Sample</button>
+              <span class="muted" id="redactStats">0 secrets redacted</span>
+              <div class="actions-spacer"></div>
+              <button class="btn ghost-btn" id="redactCopy">Copy</button>
+              <button class="btn ghost-btn danger-hover" id="redactClear">Clear</button>
+            </div>
+            <div class="split">
+              <div class="pane">
+                <div class="pane-label"><span>Input</span><span class="pane-hint">Paste logs, headers, or config</span></div>
+                <textarea id="redactIn" class="editor" spellcheck="false" placeholder="Paste logs, Authorization headers, .env lines, or private keys to redact…"></textarea>
+              </div>
+              <div class="pane">
+                <div class="pane-label"><span>Output</span><span class="pane-hint">Redacted text (local only)</span></div>
+                <textarea id="redactOut" class="editor" spellcheck="false" readonly placeholder="Redacted output will appear here…"></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="tool tool-wb" id="tool-api" hidden>
           <div class="tool-head">
             <div class="tool-title-wrap">
