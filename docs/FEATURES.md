@@ -17,6 +17,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **URL Encode/Decode** — encode component, encode full URI, decode, parse query params to JSON, swap/copy/clear
 - [x] **HTML Entities** — encode/decode HTML special chars, swap/copy/clear
 - [x] **JWT Decode** — decode header & payload (base64url), show `exp/iat/nbf` timestamps and expiry status; signature NOT verified (by design)
+- [x] **Image ↔ Base64 Preview** — convert local images to Base64/data URI via FileReader or decode raw/data-URI Base64 into live image previews with auto MIME detection, dimensions/size metadata, copy, and download
 
 ### Format / Data
 - [x] **JSON Format/Validate** — pretty print, minify, validate (type/size summary), sort keys recursively, copy/clear
