@@ -44,7 +44,8 @@
           <button class="nav-item" data-tool="json"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M8 4a2 2 0 0 0-2 2v2a2 2 0 0 1-2 2 2 2 0 0 1 2 2v2a2 2 0 0 0 2 2M16 4a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2 2 2 0 0 0-2 2v2a2 2 0 0 1-2 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">JSON Format</span></button>
           <button class="nav-item" data-tool="jsondiff"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M7 7h5M7 12h3M17 7h-2M17 12h-2M17 17h-5M7 17h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">JSON Diff</span></button>
           <button class="nav-item" data-tool="csvjson"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16M9 4v16M15 4v16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><span class="nav-label">CSV ↔ JSON</span></button>
-        </div>
+         <button class="nav-item" data-tool="color"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><circle cx="9.5" cy="10" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor"/></svg></span><span class="nav-label">Color / WCAG</span></button>
+ </div>
         <div class="nav-group">
           <div class="nav-group-title">Generate / Crypto</div>
           <button class="nav-item" data-tool="uuid"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v3M12 18v3M4.2 7.2l2.6 1.5M17.2 15.3l2.6 1.5M3 12h3M18 12h3M4.2 16.8l2.6-1.5M17.2 8.7l2.6-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="nav-label">UUID / ULID</span></button>
@@ -639,7 +640,16 @@
           </div>
         </section>
         
-        <section class="tool tool-wb" id="tool-api" hidden>
+       <section class="tool" id="tool-color" hidden>
+  <div class="tool-head"><div class="tool-title-wrap"><div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><circle cx="9.5" cy="10" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor"/></svg></div><div><p class="eyebrow">Format / Data</p><h1>Color Converter &amp; WCAG Contrast</h1><p class="muted">Convert between HEX, RGB, and HSL and check WCAG 2.1 AA/AAA contrast ratios in real time.</p></div></div></div>
+  <div class="tool-card">
+    <div class="tool-actions"><input type="color" id="colFgPick" value="#1e293b" aria-label="Foreground color picker"><input type="text" id="colFgIn" class="field" value="#1e293b" aria-label="Foreground color"><button class="btn ghost-btn" id="colSwap" type="button">Swap FG/BG</button><input type="color" id="colBgPick" value="#ffffff" aria-label="Background color picker"><input type="text" id="colBgIn" class="field" value="#ffffff" aria-label="Background color"><div class="actions-spacer"></div><button class="btn primary" id="colCopy" type="button">Copy CSS</button></div>
+    <div id="colPreview" style="padding:18px;border-radius:10px;border:1px solid var(--border);margin-bottom:12px;"><p style="margin:0 0 6px;font-size:15px;">Normal text preview: The quick brown fox jumps over the lazy dog (0123456789).</p><p style="margin:0;font-size:24px;font-weight:700;">Large Bold Preview — WCAG 2.1 Contrast Check</p></div>
+    <div class="pane"><div class="pane-label"><span>Conversions &amp; WCAG Report</span><span class="pane-meta" id="colContrast"></span></div><textarea id="colOut" class="editor" readonly spellcheck="false"></textarea></div>
+  </div>
+</section>
+
+ <section class="tool tool-wb" id="tool-api" hidden>
           <div class="tool-head">
             <div class="tool-title-wrap">
               <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2 7 4-14 2 7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>

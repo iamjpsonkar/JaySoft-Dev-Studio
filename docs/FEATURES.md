@@ -34,6 +34,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Case / Slug** — lowercase/UPPER/Title/camel/Pascal/snake/SCREAMING_SNAKE/kebab/dot/slug + per-row copy
 - [x] **Lorem Ipsum** — generate N paragraphs, copy/clear
 - [x] **Text Stats & Whitespace** — live character/word/line/UTF-8 byte counts, line-ending & whitespace inspection, trim/collapse/remove-blank-lines/LF-CRLF/tabs-spaces transforms, copy/clear
+- [x] **Color Converter & WCAG Contrast** — HEX, RGB, and HSL color conversion with native color pickers, foreground/background swap, live preview, and WCAG 2.1 AA/AAA contrast ratio checks
 ## Known limitations / non-goals (current)
 - JWT signature verification not implemented (no secret/key input; decode-only).
 - No YAML/XML/TOML formatting yet.

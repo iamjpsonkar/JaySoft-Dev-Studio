@@ -873,6 +873,130 @@ import { initClipUi } from './js/clip-ui.js';
   on('tsCopy', () => copyText(get('tsIn')));
   on('tsClear', () => { set('tsIn', ''); updateTextStats(); setStatus('Cleared', 'ok'); });
 
+  // ---------- color converter & WCAG contrast checker ----------
+  function clampByte(n) { return Math.max(0, Math.min(255, Math.round(n))); }
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(v => clampByte(v).toString(16).padStart(2, '0')).join('');
+  }
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255, gn = g / 255, bn = b / 255;
+    const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+      else if (max === gn) h = (bn - rn) / d + 2;
+      else h = (rn - gn) / d + 4;
+      h /= 6;
+    }
+    return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+  }
+  function hslToRgb(h, s, l) {
+    const hn = ((h % 360) + 360) % 360 / 360;
+    const sn = Math.max(0, Math.min(100, s)) / 100;
+    const ln = Math.max(0, Math.min(100, l)) / 100;
+    if (sn === 0) { const v = clampByte(ln * 255); return { r: v, g: v, b: v }; }
+    const q = ln < 0.5 ? ln * (1 + sn) : ln + sn - ln * sn;
+    const p = 2 * ln - q;
+    const hue2rgb = (t) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    return {
+      r: clampByte(hue2rgb(hn + 1 / 3) * 255),
+      g: clampByte(hue2rgb(hn) * 255),
+      b: clampByte(hue2rgb(hn - 1 / 3) * 255),
+    };
+  }
+  function parseColor(raw) {
+    const s = (raw || '').trim();
+    const hex3 = s.match(/^#([0-9a-f]{3})$/i);
+    if (hex3) {
+      const [r, g, b] = hex3[1].split('').map(c => parseInt(c + c, 16));
+      return { r, g, b };
+    }
+    const hex6 = s.match(/^#([0-9a-f]{6})$/i);
+    if (hex6) {
+      const v = hex6[1];
+      return { r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16) };
+    }
+    const rgb = s.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
+    if (rgb) return { r: clampByte(Number(rgb[1])), g: clampByte(Number(rgb[2])), b: clampByte(Number(rgb[3])) };
+    const hsl = s.match(/^hsl\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)%\s*,\s*(\d+(?:\.\d+)?)%\s*\)$/i);
+    if (hsl) return hslToRgb(Number(hsl[1]), Number(hsl[2]), Number(hsl[3]));
+    return null;
+  }
+  function relativeLuminance({ r, g, b }) {
+    const lin = (c) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+  function contrastRatio(fg, bg) {
+    const l1 = relativeLuminance(fg);
+    const l2 = relativeLuminance(bg);
+    const lMax = Math.max(l1, l2);
+    const lMin = Math.min(l1, l2);
+    return (lMax + 0.05) / (lMin + 0.05);
+  }
+  function updateColorTool() {
+    const fgIn = $('colFgIn'), bgIn = $('colBgIn');
+    const fgPick = $('colFgPick'), bgPick = $('colBgPick');
+    const preview = $('colPreview'), label = $('colContrast'), out = $('colOut');
+    if (!fgIn || !bgIn || !out) return;
+    const fg = parseColor(fgIn.value);
+    const bg = parseColor(bgIn.value);
+    if (!fg || !bg) {
+      if (label) label.textContent = 'Invalid color format';
+      out.value = 'Use #RGB, #RRGGBB, rgb(r, g, b), or hsl(h, s%, l%).';
+      return;
+    }
+    const fgHex = rgbToHex(fg.r, fg.g, fg.b);
+    const bgHex = rgbToHex(bg.r, bg.g, bg.b);
+    const fgHsl = rgbToHsl(fg.r, fg.g, fg.b);
+    const bgHsl = rgbToHsl(bg.r, bg.g, bg.b);
+    if (fgPick) fgPick.value = fgHex;
+    if (bgPick) bgPick.value = bgHex;
+    if (preview) { preview.style.color = fgHex; preview.style.backgroundColor = bgHex; }
+    const ratio = contrastRatio(fg, bg);
+    const rText = ratio.toFixed(2) + ':1';
+    if (label) label.textContent = `Contrast ${rText}`;
+    const pf = (ok) => ok ? 'PASS' : 'FAIL';
+    out.value = [
+      `Foreground: ${fgHex} | rgb(${fg.r}, ${fg.g}, ${fg.b}) | hsl(${fgHsl.h}, ${fgHsl.s}%, ${fgHsl.l}%)`,
+      `Background: ${bgHex} | rgb(${bg.r}, ${bg.g}, ${bg.b}) | hsl(${bgHsl.h}, ${bgHsl.s}%, ${bgHsl.l}%)`,
+      `Contrast Ratio: ${rText}`,
+      `WCAG 2.1 AA Normal (>= 4.5:1): ${pf(ratio >= 4.5)}`,
+      `WCAG 2.1 AA Large  (>= 3.0:1): ${pf(ratio >= 3)}`,
+      `WCAG 2.1 AAA Normal (>= 7.0:1): ${pf(ratio >= 7)}`,
+      `WCAG 2.1 AAA Large  (>= 4.5:1): ${pf(ratio >= 4.5)}`,
+    ].join('\n');
+  }
+  if ($('colFgPick')) $('colFgPick').addEventListener('input', (e) => { $('colFgIn').value = e.target.value; updateColorTool(); });
+  if ($('colBgPick')) $('colBgPick').addEventListener('input', (e) => { $('colBgIn').value = e.target.value; updateColorTool(); });
+  if ($('colFgIn')) $('colFgIn').addEventListener('input', updateColorTool);
+  if ($('colBgIn')) $('colBgIn').addEventListener('input', updateColorTool);
+  on('colSwap', () => {
+    const fg = $('colFgIn').value;
+    $('colFgIn').value = $('colBgIn').value;
+    $('colBgIn').value = fg;
+    updateColorTool();
+  });
+  on('colCopy', () => {
+    const fg = parseColor($('colFgIn')?.value);
+    const bg = parseColor($('colBgIn')?.value);
+    if (!fg || !bg) { setStatus('Invalid color', 'err'); return; }
+    copyText(`color: ${rgbToHex(fg.r, fg.g, fg.b)};\nbackground-color: ${rgbToHex(bg.r, bg.g, bg.b)};`);
+  });
+  updateColorTool();
+
 
   // ---------- pane splitters (drag to resize input/output) ----------
   function initSplitters() {
