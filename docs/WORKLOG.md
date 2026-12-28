@@ -2,6 +2,12 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — DST-43 (Issue #43): Image ↔ Base64 Preview (D21)
+- Added **Image ↔ Base64 Preview** under `Encode / Decode` (`index.html`, `app.js`) with local image upload via `FileReader.readAsDataURL`, data-URI prefix toggle, and live raw/data-URI Base64 decoding.
+- Added client-side MIME auto-detection (PNG/JPEG/GIF/WebP/SVG), metadata readout (dimensions, size), copy, and download controls with zero network uploads.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit` (52/52 pass).
+  
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
