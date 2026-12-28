@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — Timestamp & Timezone Formatter (DST-37)
+
+### D21: Native Intl.DateTimeFormat for IANA timezone formatting & local parsing
+- **Decision:** Use the browser's built-in `Intl.DateTimeFormat` API for IANA timezone formatting and parse Unix timestamps (seconds/milliseconds) and ISO-8601 strings locally without third-party libraries.
+- **Why:** Keeps the formatter fast, offline-capable, lightweight, and free of external date/timezone bundle overhead or network calls.
+- **Consequence:** Relies on the runtime's standard IANA timezone database via `Intl.DateTimeFormat`; all parsing, formatting, and relative offset calculations run completely client-side.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
