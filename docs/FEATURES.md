@@ -34,6 +34,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Case / Slug** — lowercase/UPPER/Title/camel/Pascal/snake/SCREAMING_SNAKE/kebab/dot/slug + per-row copy
 - [x] **Lorem Ipsum** — generate N paragraphs, copy/clear
 - [x] **Text Stats & Whitespace** — live character/word/line/UTF-8 byte counts, line-ending & whitespace inspection, trim/collapse/remove-blank-lines/LF-CRLF/tabs-spaces transforms, copy/clear
+- [x] **Timestamp & Timezone Formatter** — parse ISO-8601, Unix seconds/milliseconds, and standard date strings and format across IANA timezones with relative offsets locally
 ## Known limitations / non-goals (current)
 - JWT signature verification not implemented (no secret/key input; decode-only).
 - No YAML/XML/TOML formatting yet.

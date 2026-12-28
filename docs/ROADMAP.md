@@ -22,6 +22,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [ ] Image-to-base64 / base64-to-image preview
 - [x] Line/word/char counter + whitespace tools (#44)
 - [ ] Persistent per-tool input (opt-in) with clear privacy note
+- [x] Timestamp/timezone formatter and parser (#37)
 
 ## Quality / platform
 - [x] Fix API response state regressions from compact UI work (#1) — response body/headers/status/time now feed filter/tests; side toggle persists

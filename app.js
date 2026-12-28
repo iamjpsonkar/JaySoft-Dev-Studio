@@ -874,6 +874,62 @@ import { initClipUi } from './js/clip-ui.js';
   on('tsClear', () => { set('tsIn', ''); updateTextStats(); setStatus('Cleared', 'ok'); });
 
 
+  // ---------- Timestamp & Timezone Formatter ----------
+  function parseTimestampInput(raw) {
+    const s = (raw || '').trim();
+    if (!s) return null;
+    if (/^-?\d{10}$/.test(s)) return new Date(Number(s) * 1000);
+    if (/^-?\d{13}$/.test(s)) return new Date(Number(s));
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return null;
+    return d;
+  }
+  function formatRelativeDiff(date) {
+    const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
+    const abs = Math.abs(diffSec);
+    const unit = abs < 60 ? ['second', abs] : abs < 3600 ? ['minute', Math.round(abs / 60)] : abs < 86400 ? ['hour', Math.round(abs / 3600)] : ['day', Math.round(abs / 86400)];
+    const label = unit[1] + ' ' + unit[0] + (unit[1] === 1 ? '' : 's');
+    return diffSec === 0 ? 'now' : diffSec > 0 ? 'in ' + label : label + ' ago';
+  }
+  function formatTimezoneView() {
+    const inp = document.getElementById('tzIn');
+    const sel = document.getElementById('tzZone');
+    const out = document.getElementById('tzOut');
+    if (!inp || !sel || !out) return;
+    const raw = inp.value.trim();
+    if (!raw) { out.value = ''; return; }
+    const d = parseTimestampInput(raw);
+    if (!d) { out.value = 'Invalid timestamp or date string. Try ISO-8601, Unix seconds (10 digits), Unix ms (13 digits), or a standard date string.'; return; }
+    const zone = sel.value || 'UTC';
+    const fmt = (tz) => new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeStyle: 'long', timeZone: tz }).format(d);
+    const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+    out.value = [
+      'ISO-8601     : ' + d.toISOString(),
+      'UTC          : ' + d.toUTCString(),
+      'Local (' + localTz + ') : ' + fmt(localTz),
+      zone + ' : ' + fmt(zone),
+      'Unix seconds : ' + Math.floor(d.getTime() / 1000),
+      'Unix ms      : ' + d.getTime(),
+      'Relative     : ' + formatRelativeDiff(d)
+    ].join('\n');
+  }
+  (function initTimezoneTool() {
+    const inp = document.getElementById('tzIn');
+    const sel = document.getElementById('tzZone');
+    const btnNow = document.getElementById('tzNow');
+    const btnCopy = document.getElementById('tzCopy');
+    const btnClear = document.getElementById('tzClear');
+    const out = document.getElementById('tzOut');
+    if (!inp || !sel || !out) return;
+    inp.addEventListener('input', formatTimezoneView);
+    sel.addEventListener('change', formatTimezoneView);
+    if (btnNow) btnNow.addEventListener('click', () => { inp.value = new Date().toISOString(); formatTimezoneView(); });
+    if (btnCopy) btnCopy.addEventListener('click', () => { if (out.value) copyText(out.value); });
+    if (btnClear) btnClear.addEventListener('click', () => { inp.value = ''; out.value = ''; });
+    inp.value = new Date().toISOString();
+    formatTimezoneView();
+  })();
+
   // ---------- pane splitters (drag to resize input/output) ----------
   function initSplitters() {
     $$('.panes2').forEach((container, idx) => {

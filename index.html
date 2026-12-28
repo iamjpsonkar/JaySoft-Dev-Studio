@@ -60,6 +60,7 @@
           <div class="nav-group-title">Text / Time</div>
           <button class="nav-item" data-tool="regex"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6h4M8 6v8M14 10l4 4M18 10l-4 4M16 18h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="nav-label">Regex Tester</span></button>
           <button class="nav-item" data-tool="epoch"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Epoch / Time</span></button>
+      <button class="nav-item" data-tool="tz"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" stroke="currentColor" stroke-width="1.5"/></svg></span><span class="nav-label">Timezone</span></button>
           <button class="nav-item" data-tool="case"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 18 8 6l4 12M5.5 14h5M14 10v8M14 12.5a2.5 2.5 0 1 1 5 0V18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Case / Slug</span></button>
           <button class="nav-item" data-tool="lorem"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M7 7h10M7 12h10M7 17h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Lorem Ipsum</span></button>
          <button class="nav-item" data-tool="textstats"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Text Stats</span></button>
@@ -639,7 +640,43 @@
           </div>
         </section>
         
-        <section class="tool tool-wb" id="tool-api" hidden>
+        <section class="tool" id="tool-tz" hidden>
+        <div class="tool-head">
+          <div class="tool-title-wrap">
+            <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" stroke="currentColor" stroke-width="1.5"/></svg></div>
+            <div>
+              <p class="eyebrow">Text / Time</p>
+              <h1>Timestamp &amp; Timezone Formatter</h1>
+              <p class="muted">Parse ISO-8601, Unix timestamps, or date strings and convert them to local or IANA timezones.</p>
+            </div>
+          </div>
+        </div>
+        <div class="tool-card">
+          <div class="tool-actions">
+            <input type="text" id="tzIn" class="input" placeholder="ISO-8601, Unix seconds/ms, or date string…" spellcheck="false" autocomplete="off">
+            <select id="tzZone" class="select" aria-label="Timezone">
+              <option value="UTC">UTC</option>
+              <option value="Asia/Jakarta">Asia/Jakarta</option>
+              <option value="Asia/Singapore">Asia/Singapore</option>
+              <option value="Asia/Tokyo">Asia/Tokyo</option>
+              <option value="Europe/London">Europe/London</option>
+              <option value="America/New_York">America/New_York</option>
+              <option value="America/Los_Angeles">America/Los_Angeles</option>
+              <option value="Australia/Sydney">Australia/Sydney</option>
+            </select>
+            <button class="btn primary" id="tzNow">Now</button>
+            <div class="actions-spacer"></div>
+            <button class="btn ghost-btn" id="tzCopy">Copy</button>
+            <button class="btn ghost-btn danger-hover" id="tzClear">Clear</button>
+          </div>
+          <div class="pane">
+            <div class="pane-label"><span>Formatted Output</span><span class="pane-hint">Read-only</span></div>
+            <textarea id="tzOut" class="editor" readonly spellcheck="false" placeholder="Parsed timestamp and timezone conversions will appear here…"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <section class="tool tool-wb" id="tool-api" hidden>
           <div class="tool-head">
             <div class="tool-title-wrap">
               <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2 7 4-14 2 7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
