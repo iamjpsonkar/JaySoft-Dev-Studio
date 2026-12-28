@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — Local Markdown Preview (DST-38)
+
+### D21: Escape-first Markdown sanitization and URL scheme allowlist
+- **Decision:** Escape all raw HTML characters before parsing Markdown syntax, and allowlist link URL schemes (`http://`, `https://`, `mailto:`) only, without introducing external dependencies.
+- **Why:** Prevents XSS injection from untrusted Markdown input while keeping the app fully offline, client-side, and zero-dependency.
+- **Consequence:** Raw HTML tags in Markdown render as literal text rather than executable markup, and unsafe link schemes (e.g. `javascript:`, `data:`) are blocked from rendered anchors.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
