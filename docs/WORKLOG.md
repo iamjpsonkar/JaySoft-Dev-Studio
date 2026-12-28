@@ -2,6 +2,11 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — Issue #37: Timestamp & Timezone Formatter (DST-37, D21)
+- Implemented **Timestamp & Timezone Formatter** (`index.html`, `app.js`) with local parsing for ISO-8601 strings and Unix timestamps (seconds/milliseconds), IANA timezone formatting via native `Intl.DateTimeFormat`, relative offset calculation, and Now/Copy/Clear controls.
+- Updated continuity docs: `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified locally with `node --check app.js` and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
