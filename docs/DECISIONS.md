@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — Color converter & WCAG 2.1 contrast checker (DST-34)
+
+### D21: Local HEX/RGB/HSL conversion and WCAG 2.1 contrast math
+- **Decision:** Implement HEX, RGB, and HSL parsing/conversion and WCAG 2.1 relative luminance (`sRGB` linearization threshold `0.04045`) and AA/AAA contrast ratio checks purely locally in `app.js` with zero external dependencies.
+- **Why:** Keeps the static SPA fast, zero-dependency, offline-capable, and privacy-preserving with no network calls or runtime packages.
+- **Consequence:** Color values and contrast previews update instantaneously on input with native color pickers, foreground/background swap, and CSS copy support.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
