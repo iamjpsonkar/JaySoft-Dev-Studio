@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — Local JWT signature verification (DST-41)
+
+### D21: Local Web Crypto API JWT signature verification (HS/RS only; reject `alg: "none"`)
+- **Decision:** Verify JWT signatures locally in the browser using the Web Crypto API (`crypto.subtle.importKey` + `crypto.subtle.verify`) for `HS256`/`HS384`/`HS512` (HMAC secret) and `RS256`/`RS384`/`RS512` (SPKI PEM public key), explicitly rejecting `alg: "none"`.
+- **Why:** Keeps secrets and public keys strictly inside the browser with zero network calls or storage, matching the app's local-only privacy model and preventing unsigned-token acceptance.
+- **Consequence:** Users can verify HMAC and RSA JWTs directly client-side with a clear "local only" warning; `alg: "none"` and unsupported algorithms are rejected cleanly.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
