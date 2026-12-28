@@ -19,7 +19,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [ ] Markdown preview
 - [ ] QR code generator (local)
 - [x] Password/random string generator (#35)
-- [ ] Image-to-base64 / base64-to-image preview
+- [x] Image-to-base64 / base64-to-image preview (#43)
 - [x] Line/word/char counter + whitespace tools (#44)
 - [ ] Persistent per-tool input (opt-in) with clear privacy note
 
