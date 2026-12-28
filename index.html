@@ -44,6 +44,7 @@
           <button class="nav-item" data-tool="json"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M8 4a2 2 0 0 0-2 2v2a2 2 0 0 1-2 2 2 2 0 0 1 2 2v2a2 2 0 0 0 2 2M16 4a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2 2 2 0 0 0-2 2v2a2 2 0 0 1-2 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">JSON Format</span></button>
           <button class="nav-item" data-tool="jsondiff"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M7 7h5M7 12h3M17 7h-2M17 12h-2M17 17h-5M7 17h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">JSON Diff</span></button>
           <button class="nav-item" data-tool="csvjson"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16M9 4v16M15 4v16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><span class="nav-label">CSV ↔ JSON</span></button>
+          <button class="nav-item" data-tool="codefmt"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">SQL / XML / HTML</span></button>
         </div>
         <div class="nav-group">
           <div class="nav-group-title">Generate / Crypto</div>
@@ -638,6 +639,10 @@
             </div>
           </div>
         </section>
+              <section class="tool" id="tool-codefmt" hidden>
+        <div class="tool-head"><div class="tool-title-wrap"><div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><p class="eyebrow">Format / Data</p><h1>SQL / XML / HTML Formatter</h1><p class="muted">Beautify or minify SQL, XML, and HTML locally in your browser with no external dependencies.</p></div></div></div>
+        <div class="tool-card"><div class="tool-actions"><select id="cfLang" class="field field-sm" aria-label="Language"><option value="sql">SQL</option><option value="xml">XML</option><option value="html">HTML</option></select><select id="cfIndent" class="field field-sm" aria-label="Indentation"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="tab">Tab</option></select><button class="btn primary" id="cfFormat">Format</button><button class="btn ghost-btn" id="cfMinify">Minify</button><button class="btn ghost-btn" id="cfSample">Sample</button><div class="actions-spacer"></div><button class="btn ghost-btn" id="cfCopy">Copy</button><button class="btn ghost-btn danger-hover" id="cfClear">Clear</button></div><div class="panes"><div class="pane"><div class="pane-label"><span>Input</span></div><textarea id="cfIn" class="editor" spellcheck="false" placeholder="Paste SQL, XML, or HTML here..."></textarea></div><div class="pane"><div class="pane-label"><span>Output</span></div><textarea id="cfOut" class="editor" readonly spellcheck="false" placeholder="Formatted or minified output appears here..."></textarea></div></div></div>
+              </section>
         
         <section class="tool tool-wb" id="tool-api" hidden>
           <div class="tool-head">

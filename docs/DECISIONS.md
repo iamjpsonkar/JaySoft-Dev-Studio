@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-28 — SQL / XML / HTML Formatter (DST-42)
+
+### D21: Lightweight client-side SQL, XML, and HTML formatter & minifier
+- **Decision:** Implement SQL, XML, and HTML beautification and minification as pure client-side tokenizers/formatters with zero external dependencies, preserving SQL quoted strings and HTML/XML void elements, self-closing tags, and comments.
+- **Why:** Keeps the static single-page app build-free and dependency-free while ensuring all formatting runs locally without sending queries or markup over the network.
+- **Consequence:** Handles common formatting and minification workflows with selectable indentation (2 spaces, 4 spaces, tab) and minimal bundle overhead, while full dialect-specific SQL AST formatting remains out of scope.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms

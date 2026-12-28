@@ -22,6 +22,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **JSON Format/Validate** — pretty print, minify, validate (type/size summary), sort keys recursively, copy/clear
 - [x] **JSON Diff** — structural diff of two JSON values (add/remove/change/type mismatch) with path + values
 - [x] **CSV ↔ JSON** — CSV to JSON (header row option) and JSON array to CSV; handles quoted fields
+- [x] **SQL / XML / HTML Formatter** — local client-side beautifier and minifier for SQL queries, XML documents, and HTML snippets with selectable indentation (2 spaces, 4 spaces, tab), sample loader, and copy
 
 ### Generate / Crypto
 - [x] **UUID / ULID** — generate N (1-200) UUID v4 or ULID-like sortable IDs, copy/clear
