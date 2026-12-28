@@ -14,8 +14,8 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 ## Nice to have
 - [ ] File upload / drag-drop input and download output as file
 - [ ] Shareable state via URL hash (careful: size limits; never include secrets by default)
-- [ ] SQL formatter / minifier
-- [ ] XML/HTML formatter
+- [x] SQL formatter / minifier (#42)
+- [x] XML/HTML formatter (#42)
 - [ ] Markdown preview
 - [ ] QR code generator (local)
 - [x] Password/random string generator (#35)
