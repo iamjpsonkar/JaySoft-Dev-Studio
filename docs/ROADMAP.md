@@ -8,7 +8,7 @@ Prioritized backlog. Move items to `FEATURES.md` when shipped and note in `WORKL
 - [ ] **Number/base converter** — dec/hex/bin/oct
 - [ ] **Color converter** — hex/rgb/hsl + contrast preview
 - [ ] **Text diff** — plain text/line diff (like JSON diff but for text)
-- [ ] **JWT verify** (optional) — HMAC/PEM signature verification with clear "local only" warning
+- [x] **JWT verify** (optional) — HMAC/PEM signature verification with clear "local only" warning (#41)
 - [ ] **HMAC generator** (SHA-256/512) + optional MD5 (via JS lib or WASM) if needed
 
 ## Nice to have
