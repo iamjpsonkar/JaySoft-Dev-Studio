@@ -2,6 +2,11 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — DST-33: HTTP status and header reference (D21)
+- Added **HTTP Status & Header Reference** (`index.html`, `app.js`) providing a searchable offline reference for common HTTP status codes (1xx–5xx) and standard request/response/CORS/security headers with category filtering, one-click copy, and safe `textContent`-based DOM rendering.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.
