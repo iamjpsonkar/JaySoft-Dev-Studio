@@ -873,7 +873,119 @@ import { initClipUi } from './js/clip-ui.js';
   on('tsCopy', () => copyText(get('tsIn')));
   on('tsClear', () => { set('tsIn', ''); updateTextStats(); setStatus('Cleared', 'ok'); });
 
+  // ---------- SQL / XML / HTML formatter ----------
+  const HTML_VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const CF_SAMPLES = {
+    sql: "SELECT u.id, u.name, COUNT(o.id) AS orders FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE u.status = 'active' AND o.total > 50 GROUP BY u.id, u.name HAVING COUNT(o.id) >= 2 ORDER BY orders DESC LIMIT 10;",
+    xml: '<?xml version="1.0" encoding="UTF-8"?><catalog><!-- Featured --><book id="1"><title>Dev Studio</title><meta/></book></catalog>',
+    html: '<!doctype html><html><head><meta charset="utf-8"><title>Demo</title></head><body><main class="card"><h1>Hello</h1><p>World</p><br><img src="a.png" alt="pic"></main></body></html>',
+  };
+  function cfIndentStr() {
+    const v = get('cfIndent') || '2';
+    return v === 'tab' ? '\t' : ' '.repeat(Number(v) || 2);
+  }
+  function normalizeSqlSpaces(raw) {
+    let out = '', q = '';
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (q) {
+        out += ch;
+        if (ch === q && raw[i - 1] !== '\\') q = '';
+      } else if (ch === "'" || ch === '"' || ch === '`') {
+        q = ch;
+        out += ch;
+      } else if (/\s/.test(ch)) {
+        if (out && !out.endsWith(' ')) out += ' ';
+      } else {
+        out += ch;
+      }
+    }
+    return out.trim();
+  }
+  function formatSql(raw, indent) {
+    const norm = normalizeSqlSpaces(raw);
+    if (!norm) return '';
+    const clauses = [
+      'INSERT INTO', 'DELETE FROM', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN',
+      'GROUP BY', 'ORDER BY', 'SELECT', 'FROM', 'WHERE', 'HAVING', 'LIMIT',
+      'VALUES', 'UPDATE', 'SET', 'AND', 'OR',
+    ];
+    const re = new RegExp('\\b(' + clauses.join('|').replace(/ /g, '\\s+') + ')\\b', 'gi');
+    const parts = [];
+    let q = '', buf = '';
+    for (let i = 0; i < norm.length; i++) {
+      const ch = norm[i];
+      if (q) {
+        buf += ch;
+        if (ch === q && norm[i - 1] !== '\\') q = '';
+      } else if (ch === "'" || ch === '"' || ch === '`') {
+        q = ch;
+        buf += ch;
+      } else {
+        buf += ch;
+      }
+    }
+    const formatted = buf.replace(re, (m, _g, off) => {
+      const up = m.toUpperCase().replace(/\s+/g, ' ');
+      if (off === 0) return up;
+      if (up === 'AND' || up === 'OR') return '\n' + indent + up;
+      return '\n' + up;
+    });
+    return formatted.split('\n').map(l => l.trimEnd()).join('\n').trim();
+  }
+  function formatMarkup(raw, indent, isHtml) {
+    const tokens = raw.trim().match(/(<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<\/?[a-zA-Z][\s\S]*?>|[^<]+)/g) || [];
+    let depth = 0;
+    const lines = [];
+    for (const tok of tokens) {
+      const t = tok.trim();
+      if (!t) continue;
+      if (t.startsWith('</')) {
+        depth = Math.max(0, depth - 1);
+        lines.push(indent.repeat(depth) + t);
+      } else if (t.startsWith('<!--') || t.startsWith('<?') || t.startsWith('<!')) {
+        lines.push(indent.repeat(depth) + t);
+      } else if (t.startsWith('<')) {
+        const tagMatch = t.match(/^<([a-zA-Z0-9:-]+)/);
+        const tag = tagMatch ? tagMatch[1].toLowerCase() : '';
+        const selfClose = t.endsWith('/>') || (isHtml && HTML_VOID.has(tag));
+        lines.push(indent.repeat(depth) + t);
+        if (!selfClose) depth++;
+      } else {
+        lines.push(indent.repeat(depth) + t.replace(/\s+/g, ' '));
+      }
+    }
+    return lines.join('\n');
+  }
+  function minifyCode(raw, lang) {
+    if (lang === 'sql') return normalizeSqlSpaces(raw);
+    return raw.trim().replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ');
+  }
+  on('cfFormat', () => {
+    const lang = get('cfLang') || 'sql';
+    const raw = get('cfIn');
+    if (!raw.trim()) { set('cfOut', ''); setStatus('Input is empty', 'err'); return; }
+    const ind = cfIndentStr();
+    const out = lang === 'sql' ? formatSql(raw, ind) : formatMarkup(raw, ind, lang === 'html');
+    set('cfOut', out);
+    setStatus(`Formatted ${lang.toUpperCase()}`, 'ok');
+  });
+  on('cfMinify', () => {
+    const lang = get('cfLang') || 'sql';
+    const raw = get('cfIn');
+    if (!raw.trim()) { set('cfOut', ''); setStatus('Input is empty', 'err'); return; }
+    set('cfOut', minifyCode(raw, lang));
+    setStatus(`Minified ${lang.toUpperCase()}`, 'ok');
+  });
+  on('cfSample', () => {
+    const lang = get('cfLang') || 'sql';
+    set('cfIn', CF_SAMPLES[lang] || CF_SAMPLES.sql);
+    setStatus(`Loaded ${lang.toUpperCase()} sample`, 'ok');
+  });
+  on('cfCopy', () => copyText(get('cfOut')));
+  on('cfClear', () => { set('cfIn', ''); set('cfOut', ''); setStatus('Cleared', 'ok'); });
 
+  
   // ---------- pane splitters (drag to resize input/output) ----------
   function initSplitters() {
     $$('.panes2').forEach((container, idx) => {
