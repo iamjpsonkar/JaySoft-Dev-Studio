@@ -396,7 +396,67 @@ import { initClipUi } from './js/clip-ui.js';
     }
     $('jwtMeta').textContent = meta.join(' · ');
   }, 'Decoded'));
-  on('jwtClear', () => { set('jwtIn', ''); set('jwtHeader', ''); set('jwtPayload', ''); $('jwtMeta').textContent = ''; });
+function b64urlToBytes(str) {
+  let s = str.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = s.length % 4;
+  if (pad === 2) s += '=='; else if (pad === 3) s += '='; else if (pad === 1) throw new Error('Invalid base64url length');
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+function pemToSpkiBytes(pem) {
+  const cleaned = pem
+    .replace(/-----BEGIN PUBLIC KEY-----/g, '')
+    .replace(/-----END PUBLIC KEY-----/g, '')
+    .replace(/\s+/g, '');
+  if (!cleaned) throw new Error('Invalid SPKI PEM public key');
+  const bin = atob(cleaned);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+on('jwtVerify', async () => {
+  const statusEl = $('jwtVerifyStatus');
+  try {
+    const token = get('jwtIn').trim();
+    if (!token) throw new Error('Paste a JWT token');
+    const parts = token.split('.');
+    if (parts.length !== 3 || !parts[2]) throw new Error('JWT must have 3 dot-separated parts (header.payload.signature)');
+    const header = JSON.parse(b64urlDecode(parts[0]));
+    const alg = String(header.alg || '');
+    if (!alg || alg.toLowerCase() === 'none') throw new Error('Algorithm "none" is rejected for signature verification');
+    const keyInput = get('jwtVerifyKey').trim();
+    if (!keyInput) throw new Error('Enter an HMAC secret or SPKI PEM public key');
+    const hmacMap = { HS256: 'SHA-256', HS384: 'SHA-384', HS512: 'SHA-512' };
+    const rsaMap = { RS256: 'SHA-256', RS384: 'SHA-384', RS512: 'SHA-512' };
+    const enc = new TextEncoder();
+    const data = enc.encode(`${parts[0]}.${parts[1]}`);
+    const sig = b64urlToBytes(parts[2]);
+    let cryptoKey;
+    let verifyAlg;
+    if (hmacMap[alg]) {
+      verifyAlg = { name: 'HMAC', hash: hmacMap[alg] };
+      cryptoKey = await crypto.subtle.importKey('raw', enc.encode(keyInput), verifyAlg, false, ['verify']);
+    } else if (rsaMap[alg]) {
+      verifyAlg = { name: 'RSASSA-PKCS1-v1_5', hash: rsaMap[alg] };
+      cryptoKey = await crypto.subtle.importKey('spki', pemToSpkiBytes(keyInput), verifyAlg, false, ['verify']);
+    } else {
+      throw new Error(`Unsupported algorithm: ${alg}`);
+    }
+    const ok = await crypto.subtle.verify(verifyAlg, cryptoKey, sig, data);
+    const msg = ok ? `Valid signature (${alg}) — verified locally` : `Invalid signature (${alg})`;
+    statusEl.textContent = msg;
+    setStatus(msg, ok ? 'ok' : 'error');
+    toast(msg, ok ? 'ok' : 'error');
+  } catch (e) {
+    const msg = errMsg(e);
+    statusEl.textContent = msg;
+    setStatus(msg, 'error');
+    toast(msg, 'error');
+  }
+});)
+on('jwtClear', () => { set('jwtVerifyKey', ''); $('jwtVerifyStatus').textContent = ''; set('jwtIn', ''); set('jwtHeader', ''); set('jwtPayload', ''); $('jwtMeta').textContent = ''; });
 
   // ---------- JSON format ----------
   function parseJsonInput(text) {
