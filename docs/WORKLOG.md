@@ -2,6 +2,10 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-28 — DST-33: HTTP status and header reference (D21)
+- Added **HTTP Status & Header Reference** (`index.html`, `app.js`) providing a searchable offline reference for common HTTP status codes (1xx–5xx) and standard request/response/CORS/security headers with category filtering, one-click copy, and safe `textContent`-based DOM rendering.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js` and `npm run test:unit` (52/52 pass).
 ## 2026-12-27 — Issue #36: HMAC generator (D21)
 - Added **HMAC Generator** under `Generate / Crypto` (`index.html`, `app.js`) supporting HMAC-SHA256, HMAC-SHA384, and HMAC-SHA512 via Web Crypto API with hex/base64 output and per-algorithm copy.
 - Kept keys and messages strictly in memory with zero persistence, logging, or network calls.

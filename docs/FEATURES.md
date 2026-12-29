@@ -35,6 +35,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **Case / Slug** — lowercase/UPPER/Title/camel/Pascal/snake/SCREAMING_SNAKE/kebab/dot/slug + per-row copy
 - [x] **Lorem Ipsum** — generate N paragraphs, copy/clear
 - [x] **Text Stats & Whitespace** — live character/word/line/UTF-8 byte counts, line-ending & whitespace inspection, trim/collapse/remove-blank-lines/LF-CRLF/tabs-spaces transforms, copy/clear
+- [x] **HTTP Status & Header Reference** — searchable offline reference for common HTTP status codes (1xx–5xx) and standard request/response/CORS/security headers with category filtering and one-click copy
 ## Known limitations / non-goals (current)
 - JWT signature verification not implemented (no secret/key input; decode-only).
 - No YAML/XML/TOML formatting yet.

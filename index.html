@@ -56,6 +56,7 @@
           <div class="nav-group-title">Network</div>
           <button class="nav-item" data-tool="api"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2 7 4-14 2 7h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">API Client</span></button>
           <button class="nav-item" data-tool="clip"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><rect x="6" y="5" width="12" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 11h6M9 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="nav-label">Global Clipboard</span></button>
+         <button class="nav-item" data-tool="httpref"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 10v6M12 7h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span><span class="nav-label">HTTP Reference</span></button>
         </div>
         <div class="nav-group">
           <div class="nav-group-title">Text / Time</div>
@@ -677,6 +678,7 @@
             </div>
           </div>
         </section>
+                <section class="tool" id="tool-httpref" hidden><div class="tool-head"><div class="tool-title-wrap"><div class="tool-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 10v6M12 7h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div><div><p class="eyebrow">Network</p><h1>HTTP Status &amp; Header Reference</h1><p class="muted">Offline lookup for standard HTTP status codes (1xx-5xx) and common HTTP headers.</p></div></div></div><div class="tool-card"><div class="tool-actions"><input id="httpRefQuery" type="search" class="api-input" placeholder="Filter by code, status, header, or description..." style="min-width:220px;flex:1" /><select id="httpRefCat" class="api-select" aria-label="Filter category"><option value="all">All</option><option value="1xx">1xx Informational</option><option value="2xx">2xx Success</option><option value="3xx">3xx Redirection</option><option value="4xx">4xx Client Error</option><option value="5xx">5xx Server Error</option><option value="headers">Headers</option></select><button class="btn ghost-btn danger-hover" id="httpRefClear">Clear</button><div class="actions-spacer"></div><span class="pane-hint" id="httpRefCount">0 items</span></div><div id="httpRefList" style="display:grid;gap:8px;padding-top:4px"></div></div></section>
         
         <section class="tool tool-wb" id="tool-api" hidden>
           <div class="tool-head">
