@@ -2,6 +2,12 @@
 
 Newest first. Record what was done, verification, and the current/next state.
 
+## 2026-12-27 — Issue #36: HMAC generator (D21)
+- Added **HMAC Generator** under `Generate / Crypto` (`index.html`, `app.js`) supporting HMAC-SHA256, HMAC-SHA384, and HMAC-SHA512 via Web Crypto API with hex/base64 output and per-algorithm copy.
+- Kept keys and messages strictly in memory with zero persistence, logging, or network calls.
+- Updated `docs/FEATURES.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` (D21), and `docs/WORKLOG.md`.
+- Verified with `node --check app.js`, RFC HMAC-SHA256 vector check, and `npm run test:unit` (52/52 pass).
+
 ## 2026-12-26 — Issue #44: Text stats and whitespace tools (D20)
 - Added **Text Stats & Whitespace** under `Text / Time` (`index.html`, `app.js`) with live character, word, line, UTF-8 byte, line-ending (LF/CRLF/Mixed), tab, blank-line, and edge-space counters.
 - Added whitespace cleanup transforms (trim lines, collapse spaces, remove blank lines, normalize LF/CRLF, tabs ↔ 2 spaces) plus copy and clear controls.

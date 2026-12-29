@@ -27,6 +27,7 @@ Status legend: `[x]` implemented, `[ ]` planned (see ROADMAP)
 - [x] **UUID / ULID** — generate N (1-200) UUID v4 or ULID-like sortable IDs, copy/clear
 - [x] **Hash** — SHA-1 / SHA-256 / SHA-384 / SHA-512 via Web Crypto API, per-value copy
 - [x] **Password / Random String** — CSPRNG (`crypto.getRandomValues`) with rejection sampling, length (4–128), upper/lower/digits/symbols, ambiguous-character exclusion (`O, 0, I, l, 1, |`), regenerate/copy/clear; zero storage, logging, or network calls
+- [x] **HMAC Generator** — local HMAC-SHA256 / SHA-384 / SHA-512 via Web Crypto API with hex/base64 output and per-value copy; keys and messages stay in memory only
 
 ### Text / Time
 - [x] **Regex Tester** — JS RegExp with `g/i/m` flags, match list with index/groups/named groups

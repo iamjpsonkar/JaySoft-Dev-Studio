@@ -2,6 +2,13 @@
 
 Record meaningful decisions so future changes stay consistent. Newest first.
 
+## 2026-12-27 — HMAC generator (DST-36)
+
+### D21: Web Crypto SubtleCrypto HMAC with in-memory keys
+- **Decision:** Compute HMAC-SHA256, HMAC-SHA384, and HMAC-SHA512 using `crypto.subtle.importKey` and `crypto.subtle.sign` with hex/base64 output and zero `localStorage`, logging, or network calls.
+- **Why:** Native Web Crypto keeps the app zero-dependency and ensures secret keys never leave browser memory.
+- **Consequence:** Secret key input uses `type="password"` with `autocomplete="off"` and resets on reload by design.
+
 ## 2026-12-26 — Text stats and whitespace tools (DST-44)
 
 ### D20: Local single-pane text inspection & transforms
